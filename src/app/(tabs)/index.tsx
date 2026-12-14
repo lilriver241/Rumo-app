@@ -59,7 +59,7 @@ export default function Home() {
       emergencyMonths < 3 && { title: emergency > 0 ? 'Reforça o fundo de emergência' : 'Cria um fundo de emergência', note: emergency > 0 ? emergencyMonths >= 0.5 ? `Cobre ${emergencyMonths.toFixed(1).replace('.', ',')} meses de despesas. O ideal são 6.` : `Tens ${eur(emergency)} de reserva. O ideal são 6 meses de despesas.` : 'Uma reserva de 6 meses de despesas, para imprevistos.', href: '/metas', tab: 'Metas' },
       state.idleCash > 1000 && { title: `Põe os ${eur(state.idleCash)} parados a render`, note: `Cerca de ${eur((state.idleCash * depositNet) / 100)} líquidos por ano num depósito.`, href: '/poupar', tab: 'Poupar' },
       m.dsti > 40 && { title: 'A prestação da casa pesa no rendimento', note: `Taxa de esforço de ${pct(m.dsti)}. Experimenta outro preço ou prazo.`, href: '/casa', tab: 'Casa' },
-      over.length > 0 && { title: 'Categorias acima do orçamento', note: over.join(', '), href: '/orcamento', tab: 'Orçamento' },
+      over.length > 0 && { title: 'Categorias acima do orçamento', note: over.join(', '), href: '/orcamento', tab: 'Gastos' },
     ].filter(Boolean) as { title: string; note: string; href: StepHref; tab: string }[]
   ).slice(0, 3);
 
@@ -112,7 +112,7 @@ export default function Home() {
                 </Text>
               </>
             ) : (
-              <Body mute>Ainda sem despesas registadas. Regista à medida que gastas, ou importa o extrato do banco em Orçamento.</Body>
+              <Body mute>Ainda sem despesas registadas. Regista à medida que gastas, ou importa o extrato do banco em Gastos.</Body>
             )}
           </Card>
         </Pressable>

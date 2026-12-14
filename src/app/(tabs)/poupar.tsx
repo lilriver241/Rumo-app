@@ -1,5 +1,4 @@
-import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Bar, Body, Card, Fields, H3, NumberField, Screen } from '@/components/ui';
 import { eur } from '@/lib/format';
 import { project, SavingsProduct } from '@/lib/savings';
@@ -28,10 +27,7 @@ export default function Save() {
     update({ products: state.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
   return (
-    <Screen kicker="Comparador educativo" title="Onde rende mais a mesma poupança">
-      <Pressable onPress={() => router.navigate('/metas')} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginTop: -8 }}>
-        <Text style={{ color: t.brand, fontWeight: '600', fontSize: 16 }}>‹ Voltar</Text>
-      </Pressable>
+    <Screen kicker="Investir" title="Onde rende mais a mesma poupança">
       <Card>
         <Fields>
           <NumberField label="Por mês" suffix="€" value={plan.monthly} onChange={(v) => update({ savingsPlan: { ...plan, monthly: v } })} />

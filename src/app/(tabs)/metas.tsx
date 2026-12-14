@@ -96,7 +96,7 @@ export default function Goals() {
           <Card>
             <H3>Onde guardar o dinheiro das metas?</H3>
             <Body mute>Compara depósitos, Certificados de Aforro, PPR e ETF, já com impostos.</Body>
-            <Text style={{ color: t.brand, fontWeight: '600' }}>Comparar ›</Text>
+            <Text style={{ color: t.brand, fontWeight: '600' }}>Abrir Investir ›</Text>
           </Card>
         </Pressable>
       </Link>
