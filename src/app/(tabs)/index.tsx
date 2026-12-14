@@ -1,7 +1,7 @@
 import { Link, router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { ChartCaption, LineChart } from '@/components/charts';
-import { Bar, Body, Card, Fab, H3, Label, Screen } from '@/components/ui';
+import { Bar, Body, Card, H3, Label, Screen } from '@/components/ui';
 import { summarize } from '@/lib/budget';
 import { monthsToGoal, simulateMortgage } from '@/lib/credit';
 import { eur, monthYearFromNow, pct } from '@/lib/format';
@@ -55,8 +55,8 @@ export default function Home() {
 
   const steps = (
     [
-      !hasTx && { title: 'Regista a primeira despesa', note: 'Toca em "Registar", em baixo. Leva 5 segundos.', href: '/nova-despesa', tab: 'Registar' },
-      emergencyMonths < 3 && { title: emergency > 0 ? 'Reforça o fundo de emergência' : 'Cria um fundo de emergência', note: emergency > 0 ? `Cobre ${emergencyMonths.toFixed(1).replace('.', ',')} meses de despesas. O ideal são 6.` : 'Uma reserva de 6 meses de despesas, para imprevistos.', href: '/metas', tab: 'Metas' },
+      !hasTx && { title: 'Regista a primeira despesa', note: 'Toca no botão + em baixo. Leva 5 segundos.', href: '/nova-despesa', tab: 'Registar' },
+      emergencyMonths < 3 && { title: emergency > 0 ? 'Reforça o fundo de emergência' : 'Cria um fundo de emergência', note: emergency > 0 ? emergencyMonths >= 0.5 ? `Cobre ${emergencyMonths.toFixed(1).replace('.', ',')} meses de despesas. O ideal são 6.` : `Tens ${eur(emergency)} de reserva. O ideal são 6 meses de despesas.` : 'Uma reserva de 6 meses de despesas, para imprevistos.', href: '/metas', tab: 'Metas' },
       state.idleCash > 1000 && { title: `Põe os ${eur(state.idleCash)} parados a render`, note: `Cerca de ${eur((state.idleCash * depositNet) / 100)} líquidos por ano num depósito.`, href: '/poupar', tab: 'Poupar' },
       m.dsti > 40 && { title: 'A prestação da casa pesa no rendimento', note: `Taxa de esforço de ${pct(m.dsti)}. Experimenta outro preço ou prazo.`, href: '/casa', tab: 'Casa' },
       over.length > 0 && { title: 'Categorias acima do orçamento', note: over.join(', '), href: '/orcamento', tab: 'Orçamento' },
@@ -64,7 +64,7 @@ export default function Home() {
   ).slice(0, 3);
 
   return (
-    <Screen kicker={`Olá, ${state.name}`} title={headline} overlay={<Fab label="Registar" onPress={() => router.push('/nova-despesa')} />}>
+    <Screen kicker={`Olá, ${state.name}`} title={headline}>
       {state.sample ? (
         <Pressable onPress={restart} accessibilityRole="button">
           <Card style={{ backgroundColor: t.surface, borderColor: t.surface }}>

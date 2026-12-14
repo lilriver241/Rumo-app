@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Bar, Body, Button, Card, Fields, H3, Label, NumberField, Row, Screen } from '@/components/ui';
 import { summarize } from '@/lib/budget';
@@ -90,6 +91,15 @@ export default function Goals() {
         );
       })}
       <Button title="Adicionar meta" onPress={add} />
+      <Link href="/poupar" asChild>
+        <Pressable accessibilityRole="link">
+          <Card>
+            <H3>Onde guardar o dinheiro das metas?</H3>
+            <Body mute>Compara depósitos, Certificados de Aforro, PPR e ETF, já com impostos.</Body>
+            <Text style={{ color: t.brand, fontWeight: '600' }}>Comparar ›</Text>
+          </Card>
+        </Pressable>
+      </Link>
     </Screen>
   );
 }

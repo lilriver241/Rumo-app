@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatNumberInput, parseNumberInput } from '@/lib/profile';
+import { formatNumberInput, formatTyping, parseNumberInput } from '@/lib/profile';
 import { noOutline, serif, useTheme } from '@/theme';
 
 export function Screen({ kicker, title, children, overlay }: { kicker?: string; title: string; children: ReactNode; overlay?: ReactNode }) {
@@ -79,9 +79,10 @@ export function Row({ left, right, strong }: { left: ReactNode; right: ReactNode
 export function NumberField({ label, value, onChange, disabled, suffix, hint }: { label: string; value: number; onChange: (v: number) => void; disabled?: boolean; suffix?: string; hint?: string }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
-  const [text, setText] = useState(formatNumberInput(value));
+  const show = (v: number) => (v === 0 ? '' : formatNumberInput(v));
+  const [text, setText] = useState(show(value));
   useEffect(() => {
-    if (!focused) setText(formatNumberInput(value));
+    if (!focused) setText(show(value));
   }, [value, focused]);
   return (
     <View style={{ flex: 1, minWidth: 140 }}>
@@ -94,14 +95,17 @@ export function NumberField({ label, value, onChange, disabled, suffix, hint }: 
           inputMode="decimal"
           selectTextOnFocus
           value={text}
+          placeholder="0"
+          placeholderTextColor={t.mute}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);
-            setText(formatNumberInput(value));
+            setText(show(value));
           }}
           onChangeText={(v) => {
-            setText(v);
-            onChange(parseNumberInput(v));
+            const f = formatTyping(v);
+            setText(f);
+            onChange(parseNumberInput(f));
           }}
           style={[{ flex: 1, minWidth: 0, width: '100%', fontSize: 16, color: t.ink, paddingVertical: 10 }, noOutline]}
         />
@@ -183,7 +187,7 @@ export function Button({ title, onPress, ghost }: { title: string; onPress: () =
 }
 
 export const s = StyleSheet.create({
-  screen: { padding: 20, paddingBottom: 110, maxWidth: 960, width: '100%', alignSelf: 'center' },
+  screen: { padding: 20, paddingBottom: 40, maxWidth: 960, width: '100%', alignSelf: 'center' },
   kicker: { fontSize: 13, marginBottom: 4 },
   title: { fontFamily: serif, fontSize: 32, lineHeight: 36, marginBottom: 20 },
   card: { borderWidth: 1, borderRadius: 16, padding: 18, gap: 8 },

@@ -1,8 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Bar, Big, Body, Button, Card, Disclosure, Fab, Fields, H3, Label, NumberField, Row, Screen } from '@/components/ui';
+import { Bar, Big, Body, Button, Card, Disclosure, Fields, H3, Label, NumberField, Row, Screen } from '@/components/ui';
 import { categoryOf, parseStatementCsv, summarize } from '@/lib/budget';
 import { eur } from '@/lib/format';
 import { useCategories, useStore } from '@/state/store';
@@ -40,7 +39,6 @@ export default function Budget() {
     <Screen
       kicker="Orçamento do mês"
       title={hasTx ? `Gastaste ${eur(b.spent)} de ${eur(state.income)}` : 'Começa por registar o que gastas'}
-      overlay={<Fab label="Registar" onPress={() => router.push('/nova-despesa')} />}
     >
       {!hasTx ? (
         <Card>

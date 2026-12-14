@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { categoryOf, todayIso } from './budget';
-import { formatNumberInput, parseNumberInput, profileFromAnswers } from './profile';
+import { formatNumberInput, formatTyping, parseNumberInput, profileFromAnswers } from './profile';
 
 describe('profileFromAnswers', () => {
   it('cria um perfil sem dados de exemplo', () => {
@@ -50,5 +50,16 @@ describe('suggestedBudgets', () => {
     const total = Object.values(b).reduce((a, v) => a + v, 0);
     expect(Math.abs(total - 1600)).toBeLessThanOrEqual(40);
     expect(b['Habitação']).toBeGreaterThan(b['Saúde']);
+  });
+});
+
+describe('formatTyping', () => {
+  it('agrupa milhares enquanto se escreve', () => {
+    expect(formatTyping('230000')).toBe('230 000');
+    expect(formatTyping('230 0000')).toBe('2 300 000');
+    expect(formatTyping('1234,5')).toBe('1 234,5');
+    expect(formatTyping('3.3')).toBe('3,3');
+    expect(formatTyping('0,85')).toBe('0,85');
+    expect(formatTyping('')).toBe('');
   });
 });

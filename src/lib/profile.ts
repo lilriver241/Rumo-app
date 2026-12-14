@@ -64,6 +64,17 @@ export function formatNumberInput(v: number): string {
 }
 
 /** Lê o que a pessoa escreveu: aceita espaços, pontos de milhares e vírgula decimal. */
+/** Formata enquanto se escreve: "230000" → "230 000", "1234,5" → "1 234,5". */
+export function formatTyping(text: string): string {
+  const neg = text.trim().startsWith('-');
+  const clean = text.replace(/[^\d,.]/g, '').replace(/\./g, ',');
+  const i = clean.indexOf(',');
+  const int = (i === -1 ? clean : clean.slice(0, i)).replace(/,/g, '').replace(/^0+(?=\d)/, '');
+  const dec = i === -1 ? null : clean.slice(i + 1).replace(/,/g, '').slice(0, 3);
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return (neg ? '-' : '') + grouped + (dec === null ? '' : ',' + dec);
+}
+
 export function parseNumberInput(text: string): number {
   let s = text.replace(/[\s €%]/g, '');
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
