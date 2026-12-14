@@ -21,7 +21,12 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "bundler": "metro"
+      "bundler": "metro",
+      "name": "Rumo",
+      "shortName": "Rumo",
+      "themeColor": "#0b5d63",
+      "backgroundColor": "#ffffff",
+      "display": "standalone"
     },
     "plugins": [
       [

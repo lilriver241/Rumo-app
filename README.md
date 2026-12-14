@@ -41,6 +41,13 @@ npm run build:web       # exporta a versão web para dist/
 
 Os cálculos são informativos e não substituem a FINE do banco.
 
+## Instalar no iPhone como app (web app)
+
+Cada push para `main` publica a versão web no GitHub Pages (`.github/workflows/pages.yml`), em `https://<utilizador>.github.io/rumo-app/`.
+No iPhone: abrir esse endereço no Safari, Partilhar, "Adicionar ao ecrã principal". Abre em ecrã inteiro com o ícone do Rumo. Os dados ficam guardados no próprio telemóvel.
+
+Para testar localmente com o mesmo caminho: `BASE_URL=/rumo-app npm run build:web`.
+
 ## Versão web publicada (página do Claude)
 
 A app corre também como página. Para gerar os ficheiros:
