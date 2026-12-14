@@ -9,3 +9,16 @@ export function monthYearFromNow(months: number): string {
   d.setMonth(d.getMonth() + months);
   return d.toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
 }
+
+/** Preço na moeda do ativo (EUR, USD…), com casas decimais adequadas ao valor. */
+export function money(v: number, currency: string): string {
+  const d = Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : 4;
+  try {
+    return new Intl.NumberFormat('pt-PT', { style: 'currency', currency: currency || 'EUR', minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+  } catch {
+    return `${nf(d).format(v)} ${currency}`;
+  }
+}
+
+/** Variação com sinal: +1,2% / −3,4% */
+export const signedPct = (v: number | null, decimals = 2) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${nf(decimals).format(Math.abs(v))}%`);

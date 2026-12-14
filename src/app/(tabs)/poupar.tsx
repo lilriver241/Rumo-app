@@ -1,77 +1,112 @@
-import { Text, View } from 'react-native';
-import { Bar, Body, Card, Fields, H3, NumberField, Screen } from '@/components/ui';
-import { eur } from '@/lib/format';
-import { project, SavingsProduct } from '@/lib/savings';
-import { useStore } from '@/state/store';
+import { Link, router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Sparkline, useCandleColors } from '@/components/candles';
+import { Comparador } from '@/components/comparador';
+import { Body, Card, H3, Segmented, Screen } from '@/components/ui';
+import { money, signedPct } from '@/lib/format';
+import { AssetSummary } from '@/lib/market';
+import { useMarketIndex } from '@/state/market';
+import { useApiKey } from '@/state/secrets';
 import { useTheme } from '@/theme';
 
-function Risk({ level }: { level: number }) {
+const GROUPS = ['ETF', 'Índice', 'Ação', 'Cripto'];
+const GROUP_LABEL: Record<string, string> = { ETF: 'ETF', Índice: 'Índices', Ação: 'Ações', Cripto: 'Cripto' };
+
+function AssetRow({ a }: { a: AssetSummary }) {
   const t = useTheme();
+  const col = useCandleColors();
+  const chg = a.prevClose ? (a.last / a.prevClose - 1) * 100 : null;
   return (
-    <View style={{ flexDirection: 'row', gap: 2 }} accessibilityLabel={`Risco ${level} em 7`}>
-      {[1, 2, 3, 4, 5, 6, 7].map((k) => (
-        <View key={k} style={{ width: 8, height: 14, borderRadius: 2, backgroundColor: k <= level ? t.brand : t.rule }} />
-      ))}
-    </View>
+    <Pressable
+      onPress={() => router.push({ pathname: '/ativo/[symbol]', params: { symbol: a.symbol, file: a.file } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${a.name}, ${money(a.last, a.currency)}, ${signedPct(chg)} hoje`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.rule, opacity: pressed ? 0.6 : 1 })}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }} numberOfLines={2}>
+          {a.name}
+        </Text>
+        <Text style={{ color: t.mute, fontSize: 12 }}>{a.symbol}</Text>
+      </View>
+      <Sparkline values={a.spark} width={56} />
+      <View style={{ alignItems: 'flex-end', minWidth: 86 }}>
+        <Text style={{ color: t.ink, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{money(a.last, a.currency)}</Text>
+        <Text style={{ color: chg == null ? t.mute : chg >= 0 ? col.up : col.down, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{signedPct(chg)}</Text>
+      </View>
+    </Pressable>
   );
 }
 
-export default function Save() {
+function Mercados() {
   const t = useTheme();
-  const { state, update } = useStore();
-  const plan = state.savingsPlan;
-  const results = state.products.map((p) => project(p, plan));
-  const max = Math.max(1, ...results.map((r) => r.netValue));
-  const invested = results[0]?.invested ?? 0;
-  const setProduct = (id: string, patch: Partial<SavingsProduct>) =>
-    update({ products: state.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
-
+  const { data, error, loading, reload } = useMarketIndex();
+  const { key, loaded } = useApiKey();
   return (
-    <Screen kicker="Investir" title="Onde rende mais a mesma poupança">
-      <Card>
-        <Fields>
-          <NumberField label="Por mês" suffix="€" value={plan.monthly} onChange={(v) => update({ savingsPlan: { ...plan, monthly: v } })} />
-          <NumberField label="Durante" suffix="anos" value={plan.years} onChange={(v) => update({ savingsPlan: { ...plan, years: Math.min(40, Math.max(1, v)) } })} />
-          <NumberField label="Valor inicial" suffix="€" value={plan.initial} onChange={(v) => update({ savingsPlan: { ...plan, initial: v } })} />
-        </Fields>
-      </Card>
+    <>
+      <Link href="/ia" asChild>
+        <Pressable accessibilityRole="button">
+          <Card hero>
+            <Text style={{ color: '#ffffffcc', fontSize: 13 }}>Assistente de IA</Text>
+            <Text style={{ color: '#fff', fontSize: 17, fontWeight: '600' }}>
+              {!loaded ? ' ' : key ? 'Ligado. Abre um ativo e toca em "Analisar com IA".' : 'Liga a IA para teres análises de cada ativo.'}
+            </Text>
+            <Text style={{ color: '#fff', fontWeight: '600' }}>{key ? 'Definições ›' : 'Configurar ›'}</Text>
+          </Card>
+        </Pressable>
+      </Link>
 
-      <Card>
-        <H3>Valor líquido no fim, depois de custos e impostos</H3>
-        {results.map((r) => (
-          <View key={r.id} style={{ gap: 6, paddingVertical: 6 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={{ color: t.ink, flexShrink: 1 }}>{r.name}</Text>
-              <Text style={{ color: t.ink, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{eur(r.netValue)}</Text>
-            </View>
-            <Bar value={(r.netValue / max) * 100} />
-          </View>
-        ))}
-        <Body mute>Total investido: {eur(invested)}.</Body>
-      </Card>
+      {loading && !data ? (
+        <Card>
+          <ActivityIndicator color={t.brand} />
+          <Body mute>A carregar cotações…</Body>
+        </Card>
+      ) : null}
+      {error && !data ? (
+        <Card>
+          <H3>Ainda sem cotações</H3>
+          <Body mute>As cotações são atualizadas automaticamente de 2 em 2 horas. Se acabaste de instalar, volta daqui a pouco.</Body>
+          <Pressable onPress={reload} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ color: t.brand, fontWeight: '600' }}>Tentar outra vez</Text>
+          </Pressable>
+        </Card>
+      ) : null}
 
-      <Card>
-        <H3>Hipóteses por produto</H3>
-        {state.products.map((p) => (
-          <View key={p.id} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.rule, gap: 6 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <Text style={{ color: t.ink, fontWeight: '700', flexShrink: 1 }}>{p.name}</Text>
-              <Risk level={p.risk} />
-            </View>
-            <Body mute>
-              Liquidez: {p.liquidity}. Imposto: {p.taxNote}.
-            </Body>
-            <Fields>
-              <NumberField label="Rentabilidade bruta/ano" suffix="%" value={p.grossReturnPct} onChange={(v) => setProduct(p.id, { grossReturnPct: v })} />
-              <NumberField label="Custos/ano" suffix="%" value={p.annualCostPct} onChange={(v) => setProduct(p.id, { annualCostPct: v })} />
-            </Fields>
-          </View>
-        ))}
-      </Card>
+      {data
+        ? GROUPS.map((g) => {
+            const list = data.assets.filter((a) => a.kind === g);
+            if (!list.length) return null;
+            return (
+              <Card key={g}>
+                <H3>{GROUP_LABEL[g]}</H3>
+                <View>{list.map((a) => <AssetRow key={a.symbol} a={a} />)}</View>
+              </Card>
+            );
+          })
+        : null}
+      {data ? (
+        <Body mute>
+          {`Preços de fecho diário (fonte: Yahoo Finance), atualizados às ${new Date(data.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Para seguir outro ativo, pede-me para o juntar à lista.`}
+        </Body>
+      ) : null}
+    </>
+  );
+}
 
-      <Body mute>
-        As rentabilidades são hipóteses editáveis, não promessas. Produtos com mais risco podem render menos ou perder valor. Esta comparação é educativa e não é uma recomendação personalizada.
-      </Body>
+export default function Investir() {
+  const [tab, setTab] = useState<'mercados' | 'comparar'>('mercados');
+  return (
+    <Screen kicker="Investir" title={tab === 'mercados' ? 'Mercados' : 'Onde rende mais a mesma poupança'}>
+      <Segmented
+        options={[
+          { value: 'mercados', label: 'Mercados' },
+          { value: 'comparar', label: 'Comparar produtos' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'mercados' ? <Mercados /> : <Comparador />}
     </Screen>
   );
 }

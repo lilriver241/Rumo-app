@@ -1,0 +1,16 @@
+[
+  { "symbol": "VWCE.DE", "name": "Vanguard FTSE All-World (acum.)", "kind": "ETF" },
+  { "symbol": "IWDA.AS", "name": "iShares Core MSCI World (acum.)", "kind": "ETF" },
+  { "symbol": "SXR8.DE", "name": "iShares Core S&P 500 (acum.)", "kind": "ETF" },
+  { "symbol": "EMIM.AS", "name": "iShares Core MSCI Emergentes", "kind": "ETF" },
+  { "symbol": "^STOXX50E", "name": "Euro Stoxx 50", "kind": "Índice" },
+  { "symbol": "PSI20.LS", "name": "PSI (Lisboa)", "kind": "Índice" },
+  { "symbol": "GALP.LS", "name": "Galp Energia", "kind": "Ação" },
+  { "symbol": "EDP.LS", "name": "EDP", "kind": "Ação" },
+  { "symbol": "JMT.LS", "name": "Jerónimo Martins", "kind": "Ação" },
+  { "symbol": "AAPL", "name": "Apple", "kind": "Ação" },
+  { "symbol": "MSFT", "name": "Microsoft", "kind": "Ação" },
+  { "symbol": "NVDA", "name": "NVIDIA", "kind": "Ação" },
+  { "symbol": "BTC-EUR", "name": "Bitcoin", "kind": "Cripto" },
+  { "symbol": "ETH-EUR", "name": "Ethereum", "kind": "Cripto" }
+]
