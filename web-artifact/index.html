@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rumo</title>
+<meta name="claude:search" content="App pessoal de finanças em português, a funcionar no browser. Tem separadores para início com saúde financeira, orçamento do mês com importação de extrato, simulador de crédito habitação com Euribor, TAEG e IMT, metas de poupança e comparador de poupança e investimento, com gráficos. Parece uma app móvel com barra de separadores em baixo.">
+<meta name="theme-color" content="#0b5d63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rumo">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+html,body{height:100%;margin:0}
+body{overflow:hidden;background:#fff;font-family:Inter,system-ui,-apple-system,sans-serif;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){body{background:#0d1416}}
+:root[data-theme=dark] body{background:#0d1416}:root[data-theme=light] body{background:#fff}
+#root{display:flex;height:100%;flex:1}
+#boot{margin:auto;color:#5b6168;font-size:15px}
+</style>
+</head>
+<body>
+<div id="root"><p id="boot">A abrir o Rumo…</p></div>
+<script>
+{
+  // A app usa caminhos (/casa, /metas). Aqui a página é servida noutra pasta:
+  // guarda o endereço real dos ficheiros e começa a navegação na raiz.
+  const base = new URL('.', location.href).href;
+  try { if (location.pathname !== '/') history.replaceState(null, '', '/' + location.hash); } catch (e) {}
+  const s = document.createElement('script');
+  s.src = base + 'app.js';
+  s.onerror = () => { document.getElementById('boot').textContent = 'Não foi possível carregar a app. Recarrega a página.'; };
+  document.body.appendChild(s);
+}
+</script>
+</body>
+</html>

@@ -40,3 +40,14 @@ npm run build:web       # exporta a versão web para dist/
 - Euribor de referência (`EURIBOR_12M`).
 
 Os cálculos são informativos e não substituem a FINE do banco.
+
+## Versão web publicada (página do Claude)
+
+A app corre também como página. Para gerar os ficheiros:
+
+```bash
+npm run build:web
+cp dist/_expo/static/js/web/entry-*.js web-artifact/app.js
+```
+
+`web-artifact/index.html` carrega `app.js` a partir da pasta onde a página está e começa a navegação em `/`. O `asyncRoutes` está desligado no `app.json` para tudo ficar num só ficheiro. Na página, os dados ficam guardados no browser (localStorage) desse dispositivo.
