@@ -27,3 +27,8 @@ export const GrowIcon = ({ color, size = 24 }: P) => (
     <Path d="M15 7h5v5" />
   </Svg>
 );
+export const FlagIcon = ({ color, size = 24 }: P) => (
+  <Svg {...base(size, color)}>
+    <Path d="M5 21V4M5 4h11l-2 4 2 4H5" />
+  </Svg>
+);

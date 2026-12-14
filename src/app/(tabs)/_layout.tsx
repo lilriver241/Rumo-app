@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { GrowIcon, HomeIcon, HouseIcon, WalletIcon } from '@/components/icons';
+import { FlagIcon, GrowIcon, HomeIcon, HouseIcon, WalletIcon } from '@/components/icons';
 import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
@@ -17,6 +17,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Início', tabBarIcon: ({ color }) => <HomeIcon color={color} /> }} />
       <Tabs.Screen name="orcamento" options={{ title: 'Orçamento', tabBarIcon: ({ color }) => <WalletIcon color={color} /> }} />
       <Tabs.Screen name="casa" options={{ title: 'Casa', tabBarIcon: ({ color }) => <HouseIcon color={color} /> }} />
+      <Tabs.Screen name="metas" options={{ title: 'Metas', tabBarIcon: ({ color }) => <FlagIcon color={color} /> }} />
       <Tabs.Screen name="poupar" options={{ title: 'Poupar', tabBarIcon: ({ color }) => <GrowIcon color={color} /> }} />
     </Tabs>
   );

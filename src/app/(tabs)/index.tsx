@@ -1,10 +1,12 @@
 import { Link } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
+import { ChartCaption, LineChart } from '@/components/charts';
 import { Bar, Big, Body, Card, H3, Label, Screen } from '@/components/ui';
 import { summarize } from '@/lib/budget';
 import { monthsToGoal, simulateMortgage } from '@/lib/credit';
 import { eur, monthYearFromNow, pct } from '@/lib/format';
 import { healthScore } from '@/lib/health';
+import { freeCashAfterGoals, savingsPath } from '@/lib/plan';
 import { useStore } from '@/state/store';
 import { useTheme } from '@/theme';
 
@@ -14,7 +16,16 @@ export default function Home() {
   const budget = summarize(state.income, state.transactions);
   const m = simulateMortgage(state.mortgage);
   const months = monthsToGoal(m.cashTotal, state.saved, state.monthlySaving);
-  const emergencyMonths = budget.spent > 0 ? state.emergencyFund / budget.spent : 0;
+  const emergency = state.goals.find((g) => g.id === 'emergencia')?.saved ?? state.emergencyFund;
+  const emergencyMonths = budget.spent > 0 ? emergency / budget.spent : 0;
+  const horizon = Math.max(6, Math.min(60, Number.isFinite(months) ? months + 3 : 36));
+  const depositNet = (state.products.find((p) => p.id === 'dp')?.grossReturnPct ?? 2.2) * 0.72;
+  const free = freeCashAfterGoals(state.income, budget.spent, [{ id: 'casa', name: '', target: m.cashTotal, saved: state.saved, monthly: state.monthlySaving }, ...state.goals]);
+  const mLabel = (i: number) => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + i);
+    return d.toLocaleDateString('pt-PT', { month: 'short', year: '2-digit' });
+  };
   const score = healthScore({ savingsRatePct: budget.savingsRatePct, emergencyMonths, dstiPct: m.dsti, idleCash: state.idleCash });
 
   const title =
@@ -26,7 +37,7 @@ export default function Home() {
 
   const cards = [
     { k: 'Taxa de poupança', v: pct(budget.savingsRatePct), note: budget.savingsRatePct >= 20 ? 'Acima dos 20% de referência.' : 'Abaixo dos 20% de referência.', bar: budget.savingsRatePct * 2.5 },
-    { k: 'Fundo de emergência', v: eur(state.emergencyFund), note: `Cobre ${emergencyMonths.toFixed(1).replace('.', ',')} meses de despesas. Meta: 6 meses.`, bar: (emergencyMonths / 6) * 100 },
+    { k: 'Fundo de emergência', v: eur(emergency), note: `Cobre ${emergencyMonths.toFixed(1).replace('.', ',')} meses de despesas. Meta: 6 meses.`, bar: (emergencyMonths / 6) * 100 },
     { k: 'Prestação prevista da casa', v: eur(m.paymentWithInsurance), note: `Taxa de esforço de ${pct(m.dsti)}.`, bar: (m.dsti / 60) * 100, over: m.dsti > 50 },
     { k: 'Dinheiro parado', v: eur(state.idleCash), note: 'Na conta à ordem, a render 0%.', bar: (state.idleCash / 6000) * 100 },
   ];
@@ -51,6 +62,37 @@ export default function Home() {
         <Bar onBrand value={(state.saved / m.cashTotal) * 100} />
         <Body onBrand>{Number.isFinite(months) && months > 0 ? `Ao ritmo de ${eur(state.monthlySaving)}/mês, chegas lá em ${monthYearFromNow(months)}.` : ' '}</Body>
       </Card>
+
+      <Card>
+        <H3>{`Chegas aos ${eur(m.cashTotal)} da entrada em ${Number.isFinite(months) ? monthYearFromNow(months) : '—'}`}</H3>
+        <LineChart
+          height={220}
+          yFormat={(v) => `${Math.round(v / 1000)} mil €`}
+          target={{ value: m.cashTotal, label: 'Meta' }}
+          series={[{ label: 'Poupança', values: savingsPath(state.saved, state.monthlySaving, horizon, depositNet), color: t.brand }]}
+          marker={Number.isFinite(months) && months > 0 ? { index: months, label: `Meta em ${mLabel(months)}` } : undefined}
+          xLabels={[
+            { index: 0, label: 'Hoje' },
+            { index: Math.round(horizon / 2), label: mLabel(Math.round(horizon / 2)) },
+            { index: horizon, label: mLabel(horizon) },
+          ]}
+        />
+        <ChartCaption>
+          Poupando {eur(state.monthlySaving)} por mês. Num depósito a {pct(depositNet, 2)} líquidos, os juros somam cerca de{' '}
+          {eur(savingsPath(state.saved, state.monthlySaving, horizon, depositNet)[horizon] - savingsPath(state.saved, state.monthlySaving, horizon)[horizon])} até{' '}
+          {mLabel(horizon)}.
+        </ChartCaption>
+      </Card>
+
+      <Link href="/metas" asChild>
+        <Pressable accessibilityRole="link">
+          <Card>
+            <Label>Este mês, depois das despesas e das metas</Label>
+            <Text style={{ color: free >= 0 ? t.brand : t.warn, fontSize: 26, fontWeight: '600' }}>{free >= 0 ? `${eur(free)} livres` : `Faltam ${eur(-free)}`}</Text>
+            <Body mute>Rendimento {eur(state.income)} menos despesas {eur(budget.spent)} menos o que vai para as metas. Ver metas →</Body>
+          </Card>
+        </Pressable>
+      </Link>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
         {cards.map((c) => (

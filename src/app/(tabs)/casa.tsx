@@ -1,8 +1,10 @@
 import { Linking, Text, View } from 'react-native';
+import { ChartCaption, LineChart, StackedBars } from '@/components/charts';
 import { Bar, Big, Body, Card, Fields, H3, Label, NumberField, Row, Screen, Segmented, Toggle } from '@/components/ui';
 import { DSTI_LIMIT, MortgageInput, monthsToGoal, RateType, simulateMortgage } from '@/lib/credit';
 import { eur, monthYearFromNow, pct } from '@/lib/format';
-import { EURIBOR_12M, useStore } from '@/state/store';
+import { amortizationByYear, amortizeVsInvest } from '@/lib/plan';
+import { EURIBOR_12M, EURIBOR_12M_2026, useStore } from '@/state/store';
 import { useTheme } from '@/theme';
 
 export default function House() {
@@ -13,6 +15,14 @@ export default function House() {
   const r = simulateMortgage(i);
   const fixed = i.rateType === 'fixed';
   const months = monthsToGoal(r.cashTotal, state.saved, state.monthlySaving);
+  const schedule = amortizationByYear(r.loan, r.nominalRate, r.months);
+  const totalInterest = schedule.reduce((a, y) => a + y.interest, 0);
+  const half = schedule.findIndex((y) => y.principal > y.interest);
+  const ex = state.extra;
+  const product = state.products.find((p) => p.id === ex.productId) ?? state.products[state.products.length - 1];
+  const avi = amortizeVsInvest({ balance: r.loan, annualRatePct: r.nominalRate, monthsLeft: r.months, amount: ex.amount, years: ex.years, commissionPct: ex.commissionPct, product });
+  const setExtra = (patch: Partial<typeof ex>) => update({ extra: { ...ex, ...patch } });
+  const months26 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
   const dstiNote =
     r.dsti > DSTI_LIMIT
@@ -81,6 +91,61 @@ export default function House() {
             Fonte
           </Text>
           . Spread, seguros e comissões são exemplos: troca pelos valores da tua FINE.
+        </Body>
+      </Card>
+
+      {!fixed ? (
+        <Card>
+          <H3>A Euribor 12 meses subiu 1,1 p.p. em 2026</H3>
+          <LineChart
+            height={170}
+            yMin={2}
+            yFormat={(v) => pct(v, 1)}
+            series={[{ label: `${pct(EURIBOR_12M_2026[11], 2)} em dez`, values: EURIBOR_12M_2026, color: t.brand }]}
+            xLabels={[0, 5, 11].map((i) => ({ index: i, label: months26[i] }))}
+          />
+          <ChartCaption>
+            Fecho de cada mês de 2026. Com o teu empréstimo, cada 1 p.p. de Euribor muda a prestação em cerca de {eur((r.scenarios[2]?.payment ?? 0) - r.payment)}.
+          </ChartCaption>
+        </Card>
+      ) : null}
+
+      <Card>
+        <H3>{`Pagas ${eur(totalInterest)} de juros em ${i.years} anos`}</H3>
+        <StackedBars
+          rows={schedule.map((y) => ({ label: String(y.year), a: y.principal, b: y.interest }))}
+          a={{ label: 'Capital', color: t.brand }}
+          b={{ label: 'Juros', color: t.warn }}
+        />
+        <ChartCaption>
+          Pago por ano, à taxa atual. {half > 0 ? `Só a partir do ano ${half + 1} pagas mais capital do que juros, por isso amortizar cedo poupa mais.` : 'Pagas mais capital do que juros desde o início.'}
+        </ChartCaption>
+      </Card>
+
+      <Card>
+        <H3>Amortizar ou investir?</H3>
+        <Fields>
+          <NumberField label="Valor extra" suffix="€" value={ex.amount} onChange={(v) => setExtra({ amount: v })} />
+          <NumberField label="Horizonte" suffix="anos" value={ex.years} onChange={(v) => setExtra({ years: Math.max(1, Math.min(40, v)) })} />
+          <NumberField label="Comissão de amortização" suffix="%" value={ex.commissionPct} onChange={(v) => setExtra({ commissionPct: v })} />
+        </Fields>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+          {[
+            { k: 'Amortizar', v: avi.amortizeValue, note: `Garantido. Prestação desce ${eur(avi.oldPayment - avi.newPayment, 2)}/mês e poupas ${eur(avi.interestSaved)} de juros até ao fim.` },
+            { k: `Investir em ${product.name}`, v: avi.investValue, note: `Hipótese de ${pct(product.grossReturnPct, 1)} brutos/ano, com risco ${product.risk} em 7, depois de custos e impostos.` },
+          ].map((o) => {
+            const win = o.v >= Math.max(avi.amortizeValue, avi.investValue);
+            return (
+              <View key={o.k} style={{ flexGrow: 1, flexBasis: 220, borderRadius: 12, padding: 14, gap: 4, backgroundColor: win ? t.brand : t.surface }}>
+                <Text style={{ color: win ? t.bg : t.mute, fontSize: 13 }}>{o.k}</Text>
+                <Text style={{ color: win ? t.bg : t.ink, fontSize: 24, fontWeight: '700' }}>{eur(o.v)}</Text>
+                <Text style={{ color: win ? t.bg : t.mute, fontSize: 13, lineHeight: 18 }}>{o.note}</Text>
+              </View>
+            );
+          })}
+        </View>
+        <Body mute>
+          {`Valor em ${ex.years} anos de ${eur(ex.amount)}. Investir só compensa se render mais de ${pct(avi.breakEvenGrossPct, 1)} brutos por ano, de forma consistente. Amortizar é um ganho certo igual à TAN; investir não tem garantia.`}
         </Body>
       </Card>
 
