@@ -1,9 +1,10 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { serif, useTheme } from '@/theme';
+import { formatNumberInput, parseNumberInput } from '@/lib/profile';
+import { noOutline, serif, useTheme } from '@/theme';
 
-export function Screen({ kicker, title, children }: { kicker?: string; title: string; children: ReactNode }) {
+export function Screen({ kicker, title, children, overlay }: { kicker?: string; title: string; children: ReactNode; overlay?: ReactNode }) {
   const t = useTheme();
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.bg }}>
@@ -14,6 +15,7 @@ export function Screen({ kicker, title, children }: { kicker?: string; title: st
         </Text>
         <View style={{ gap: 16 }}>{children}</View>
       </ScrollView>
+      {overlay}
     </SafeAreaView>
   );
 }
@@ -73,33 +75,70 @@ export function Row({ left, right, strong }: { left: ReactNode; right: ReactNode
   );
 }
 
-/** Campo numérico que aceita vírgula decimal. */
-export function NumberField({ label, value, onChange, disabled, suffix }: { label: string; value: number; onChange: (v: number) => void; disabled?: boolean; suffix?: string }) {
+/** Campo numérico: mostra "250 000" e aceita espaços, pontos de milhares e vírgula decimal. */
+export function NumberField({ label, value, onChange, disabled, suffix, hint }: { label: string; value: number; onChange: (v: number) => void; disabled?: boolean; suffix?: string; hint?: string }) {
   const t = useTheme();
-  const [text, setText] = useState(String(value).replace('.', ','));
+  const [focused, setFocused] = useState(false);
+  const [text, setText] = useState(formatNumberInput(value));
   useEffect(() => {
-    const parsed = Number.parseFloat(text.replace(',', '.'));
-    if (parsed !== value) setText(String(value).replace('.', ','));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+    if (!focused) setText(formatNumberInput(value));
+  }, [value, focused]);
   return (
     <View style={{ flex: 1, minWidth: 140 }}>
       <Text style={[s.fieldLabel, { color: t.ink }]}>{label}</Text>
-      <View style={[s.input, { borderColor: t.rule, opacity: disabled ? 0.5 : 1 }]}>
+      <View style={[s.input, { borderColor: focused ? t.brand : t.rule, opacity: disabled ? 0.5 : 1 }]}>
         <TextInput
           editable={!disabled}
           accessibilityLabel={label}
           keyboardType="decimal-pad"
+          inputMode="decimal"
+          selectTextOnFocus
           value={text}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            setText(formatNumberInput(value));
+          }}
           onChangeText={(v) => {
             setText(v);
-            const n = Number.parseFloat(v.replace(',', '.'));
-            onChange(Number.isFinite(n) ? n : 0);
+            onChange(parseNumberInput(v));
           }}
-          style={{ flex: 1, minWidth: 0, width: '100%', fontSize: 16, color: t.ink, paddingVertical: 10 }}
+          style={[{ flex: 1, minWidth: 0, width: '100%', fontSize: 16, color: t.ink, paddingVertical: 10 }, noOutline]}
         />
         {suffix ? <Text style={{ color: t.mute }}>{suffix}</Text> : null}
       </View>
+      {hint ? <Text style={{ color: t.mute, fontSize: 12, marginTop: 4 }}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** Botão redondo "+" fixo no canto inferior direito. */
+export function Fab({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ position: 'absolute', right: 20, bottom: 20, height: 56, paddingHorizontal: 20, borderRadius: 28, backgroundColor: t.brand, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}
+    >
+      <Text style={{ color: t.bg, fontSize: 24, fontWeight: '600', lineHeight: 26 }}>+</Text>
+      <Text style={{ color: t.bg, fontSize: 16, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Secção que abre e fecha. */
+export function Disclosure({ title, children, initiallyOpen = false }: { title: string; children: ReactNode; initiallyOpen?: boolean }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(initiallyOpen);
+  return (
+    <View>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ color: t.brand, fontWeight: '600', fontSize: 15 }}>{title}</Text>
+        <Text style={{ color: t.brand, fontSize: 18 }}>{open ? '−' : '+'}</Text>
+      </Pressable>
+      {open ? <View style={{ gap: 12 }}>{children}</View> : null}
     </View>
   );
 }
@@ -144,7 +183,7 @@ export function Button({ title, onPress, ghost }: { title: string; onPress: () =
 }
 
 export const s = StyleSheet.create({
-  screen: { padding: 20, paddingBottom: 48, maxWidth: 960, width: '100%', alignSelf: 'center' },
+  screen: { padding: 20, paddingBottom: 110, maxWidth: 960, width: '100%', alignSelf: 'center' },
   kicker: { fontSize: 13, marginBottom: 4 },
   title: { fontFamily: serif, fontSize: 32, lineHeight: 36, marginBottom: 20 },
   card: { borderWidth: 1, borderRadius: 16, padding: 18, gap: 8 },

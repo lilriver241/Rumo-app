@@ -4,6 +4,8 @@ export interface Transaction {
   date: string; // AAAA-MM-DD
   description: string;
   amount: number; // negativo = despesa
+  /** Categoria escolhida à mão; sem ela, deduz-se da descrição. */
+  category?: string;
 }
 
 export interface Category {
@@ -45,6 +47,15 @@ export function categorize(description: string, categories: Category[] = DEFAULT
   const text = ` ${description.toLowerCase()} `;
   for (const c of categories) if (c.keywords.some((k) => text.includes(k))) return c.name;
   return 'Outros';
+}
+
+export function categoryOf(t: Transaction, categories: Category[] = DEFAULT_CATEGORIES): string {
+  return t.category && categories.some((c) => c.name === t.category) ? t.category : categorize(t.description, categories);
+}
+
+/** Data de hoje (local) em AAAA-MM-DD. */
+export function todayIso(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 /** Converte "1.234,56", "-12,30" ou "12.30" em número. */
@@ -89,7 +100,7 @@ export function summarize(income: number, txs: Transaction[], categories: Catego
   let spent = 0;
   for (const t of txs) {
     if (t.amount >= 0) continue;
-    const c = categorize(t.description, categories);
+    const c = categoryOf(t, categories);
     sums.set(c, (sums.get(c) ?? 0) - t.amount);
     spent -= t.amount;
   }

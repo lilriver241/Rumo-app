@@ -2,15 +2,25 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '@/state/store';
+import { useTheme } from '@/theme';
+
+function Navigator() {
+  const t = useTheme();
+  return (
+    <Stack screenOptions={{ headerTintColor: t.brand, headerStyle: { backgroundColor: t.bg }, headerTitleStyle: { color: t.ink }, contentStyle: { backgroundColor: t.bg } }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="bem-vindo" options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="nova-despesa" options={{ presentation: 'modal', title: 'Novo registo' }} />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
         <StatusBar style="auto" />
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        </Stack>
+        <Navigator />
       </StoreProvider>
     </SafeAreaProvider>
   );

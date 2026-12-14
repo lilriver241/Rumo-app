@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
-import { SAMPLE_TRANSACTIONS, Transaction } from '@/lib/budget';
+import { Category, DEFAULT_CATEGORIES, SAMPLE_TRANSACTIONS, Transaction } from '@/lib/budget';
 import { MortgageInput } from '@/lib/credit';
 import { Goal } from '@/lib/plan';
+import { ProfilePatch } from '@/lib/profile';
 import { DEFAULT_PRODUCTS, SavingsPlan, SavingsProduct } from '@/lib/savings';
 
 /**
@@ -23,6 +24,12 @@ export interface AppState {
   /** Metas além da casa (a meta da casa vem do simulador). */
   goals: Goal[];
   extra: { amount: number; years: number; commissionPct: number; productId: string };
+  /** Orçamento mensal por categoria (€). */
+  categoryBudgets: Record<string, number>;
+  /** Já passou pelas boas-vindas. */
+  onboarded: boolean;
+  /** Está a ver os dados de exemplo. */
+  sample: boolean;
 }
 
 export const EURIBOR_12M = { value: 3.298, asOf: 'dezembro de 2026', source: 'https://www.global-rates.com/pt/taxa-de-juros/euribor/historico/2026/?id=4' };
@@ -59,13 +66,22 @@ export const INITIAL_STATE: AppState = {
     { id: 'viagem', name: 'Viagem ao Japão', target: 3000, saved: 600, monthly: 100 },
   ],
   extra: { amount: 10_000, years: 10, commissionPct: 0.5, productId: 'etf' },
+  categoryBudgets: Object.fromEntries(DEFAULT_CATEGORIES.map((c) => [c.name, c.budget])),
+  onboarded: false,
+  sample: true,
 };
 
 const KEY = 'rumo:v1';
 
 interface Ctx {
   state: AppState;
+  loaded: boolean;
   update: (patch: Partial<AppState>) => void;
+  /** Aplica as respostas das boas-vindas sobre o estado inicial. */
+  start: (profile: ProfilePatch) => void;
+  /** Mostra a app com os dados de exemplo. */
+  showSample: () => void;
+  /** Volta às boas-vindas (apaga os dados). */
   reset: () => void;
 }
 
@@ -91,10 +107,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ctx>(
     () => ({
       state,
+      loaded,
       update: (patch) => setState((s) => ({ ...s, ...patch })),
+      start: (p) => setState({ ...INITIAL_STATE, ...p, mortgage: { ...INITIAL_STATE.mortgage, ...p.mortgage } }),
+      showSample: () => setState({ ...INITIAL_STATE, onboarded: true, sample: true }),
       reset: () => setState(INITIAL_STATE),
     }),
-    [state],
+    [state, loaded],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -104,4 +123,10 @@ export function useStore(): Ctx {
   const ctx = useContext(StoreContext);
   if (!ctx) throw new Error('useStore fora do StoreProvider');
   return ctx;
+}
+
+/** Categorias com o orçamento que a pessoa definiu. */
+export function useCategories(): Category[] {
+  const { state } = useStore();
+  return DEFAULT_CATEGORIES.map((c) => ({ ...c, budget: state.categoryBudgets?.[c.name] ?? c.budget }));
 }

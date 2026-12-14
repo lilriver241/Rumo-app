@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 const light = {
   bg: '#ffffff',
@@ -31,3 +31,6 @@ export function useTheme(): Theme {
 }
 
 export const serif = 'Georgia';
+
+/** Tira o contorno do browser nos campos (a borda do próprio campo já mostra o foco). */
+export const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {};

@@ -1,125 +1,161 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { ChartCaption, LineChart } from '@/components/charts';
-import { Bar, Big, Body, Card, H3, Label, Screen } from '@/components/ui';
+import { Bar, Body, Card, Fab, H3, Label, Screen } from '@/components/ui';
 import { summarize } from '@/lib/budget';
 import { monthsToGoal, simulateMortgage } from '@/lib/credit';
 import { eur, monthYearFromNow, pct } from '@/lib/format';
 import { healthScore } from '@/lib/health';
 import { freeCashAfterGoals, savingsPath } from '@/lib/plan';
-import { useStore } from '@/state/store';
+import { useCategories, useStore } from '@/state/store';
 import { useTheme } from '@/theme';
+
+const mLabel = (i: number) => {
+  const d = new Date();
+  d.setMonth(d.getMonth() + i);
+  return d.toLocaleDateString('pt-PT', { month: 'short', year: '2-digit' });
+};
+
+type StepHref = '/nova-despesa' | '/metas' | '/poupar' | '/casa' | '/orcamento';
 
 export default function Home() {
   const t = useTheme();
-  const { state } = useStore();
-  const budget = summarize(state.income, state.transactions);
+  const { state, reset } = useStore();
+  const cats = useCategories();
+  const budget = summarize(state.income, state.transactions, cats);
+  const hasTx = state.transactions.some((x) => x.amount < 0);
   const m = simulateMortgage(state.mortgage);
   const months = monthsToGoal(m.cashTotal, state.saved, state.monthlySaving);
+  const estSpending = hasTx ? budget.spent : Math.max(0, state.income - state.monthlySaving - state.mortgage.otherDebtMonthly);
   const emergency = state.goals.find((g) => g.id === 'emergencia')?.saved ?? state.emergencyFund;
-  const emergencyMonths = budget.spent > 0 ? emergency / budget.spent : 0;
+  const emergencyMonths = estSpending > 0 ? emergency / estSpending : 0;
   const horizon = Math.max(6, Math.min(60, Number.isFinite(months) ? months + 3 : 36));
   const depositNet = (state.products.find((p) => p.id === 'dp')?.grossReturnPct ?? 2.2) * 0.72;
-  const free = freeCashAfterGoals(state.income, budget.spent, [{ id: 'casa', name: '', target: m.cashTotal, saved: state.saved, monthly: state.monthlySaving }, ...state.goals]);
-  const mLabel = (i: number) => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + i);
-    return d.toLocaleDateString('pt-PT', { month: 'short', year: '2-digit' });
+  const allGoals = [{ id: 'casa', name: '', target: m.cashTotal, saved: state.saved, monthly: state.monthlySaving }, ...state.goals];
+  const free = freeCashAfterGoals(state.income, budget.spent, allGoals);
+  const score = healthScore({
+    savingsRatePct: hasTx ? budget.savingsRatePct : (state.monthlySaving / Math.max(1, state.income)) * 100,
+    emergencyMonths,
+    dstiPct: m.dsti,
+    idleCash: state.idleCash,
+  });
+  const spentPct = state.income > 0 ? (budget.spent / state.income) * 100 : 0;
+  const over = budget.byCategory.filter((c) => c.spent > c.budget).map((c) => c.name);
+  const restart = () => {
+    reset();
+    router.replace('/bem-vindo');
   };
-  const score = healthScore({ savingsRatePct: budget.savingsRatePct, emergencyMonths, dstiPct: m.dsti, idleCash: state.idleCash });
 
-  const title =
+  const headline =
     months === 0
-      ? `Olá, ${state.name}. Já tens a entrada da casa.`
+      ? 'Já tens o dinheiro para a entrada da casa.'
       : Number.isFinite(months)
-        ? `Olá, ${state.name}. Estás a ${months} meses da entrada da casa.`
-        : `Olá, ${state.name}. Vamos planear a entrada da casa.`;
+        ? `Faltam ${months} meses para a entrada da casa.`
+        : 'Define quanto poupas por mês para saberes quando compras casa.';
 
-  const cards = [
-    { k: 'Taxa de poupança', v: pct(budget.savingsRatePct), note: budget.savingsRatePct >= 20 ? 'Acima dos 20% de referência.' : 'Abaixo dos 20% de referência.', bar: budget.savingsRatePct * 2.5 },
-    { k: 'Fundo de emergência', v: eur(emergency), note: `Cobre ${emergencyMonths.toFixed(1).replace('.', ',')} meses de despesas. Meta: 6 meses.`, bar: (emergencyMonths / 6) * 100 },
-    { k: 'Prestação prevista da casa', v: eur(m.paymentWithInsurance), note: `Taxa de esforço de ${pct(m.dsti)}.`, bar: (m.dsti / 60) * 100, over: m.dsti > 50 },
-    { k: 'Dinheiro parado', v: eur(state.idleCash), note: 'Na conta à ordem, a render 0%.', bar: (state.idleCash / 6000) * 100 },
-  ];
-
-  const steps = [
-    { title: `Pôr os ${eur(state.idleCash)} parados a render`, note: `Cerca de ${eur(state.idleCash * 0.025 * 0.72)} líquidos por ano num produto sem risco relevante.`, href: '/poupar' as const, tab: 'Poupar' },
-    { title: 'Confirmar a isenção de IMT jovem e a garantia pública', note: state.mortgage.young ? 'Já considerada na simulação.' : 'Ativa a opção no simulador se tiveres até 35 anos.', href: '/casa' as const, tab: 'Casa' },
-    { title: 'Rever as categorias acima do orçamento', note: budget.byCategory.filter((c) => c.spent > c.budget).map((c) => c.name).join(', ') || 'Nenhuma este mês.', href: '/orcamento' as const, tab: 'Orçamento' },
-  ];
+  const steps = (
+    [
+      !hasTx && { title: 'Regista a primeira despesa', note: 'Toca em "Registar", em baixo. Leva 5 segundos.', href: '/nova-despesa', tab: 'Registar' },
+      emergencyMonths < 3 && { title: emergency > 0 ? 'Reforça o fundo de emergência' : 'Cria um fundo de emergência', note: emergency > 0 ? `Cobre ${emergencyMonths.toFixed(1).replace('.', ',')} meses de despesas. O ideal são 6.` : 'Uma reserva de 6 meses de despesas, para imprevistos.', href: '/metas', tab: 'Metas' },
+      state.idleCash > 1000 && { title: `Põe os ${eur(state.idleCash)} parados a render`, note: `Cerca de ${eur((state.idleCash * depositNet) / 100)} líquidos por ano num depósito.`, href: '/poupar', tab: 'Poupar' },
+      m.dsti > 40 && { title: 'A prestação da casa pesa no rendimento', note: `Taxa de esforço de ${pct(m.dsti)}. Experimenta outro preço ou prazo.`, href: '/casa', tab: 'Casa' },
+      over.length > 0 && { title: 'Categorias acima do orçamento', note: over.join(', '), href: '/orcamento', tab: 'Orçamento' },
+    ].filter(Boolean) as { title: string; note: string; href: StepHref; tab: string }[]
+  ).slice(0, 3);
 
   return (
-    <Screen kicker="Dados de exemplo" title={title}>
-      <Card hero>
-        <Label onBrand>Saúde financeira</Label>
-        <Big onBrand size={64}>{score}</Big>
-        <Body onBrand>{state.idleCash > 2000 ? 'Bom ritmo. O maior ganho agora é pôr a render o dinheiro parado.' : 'Bom ritmo. Mantém o plano da casa.'}</Body>
-        <View style={{ height: 12 }} />
-        <Label onBrand>Objetivo: entrada e custos da casa</Label>
-        <Text style={{ color: t.onBrand, fontSize: 22, fontWeight: '600' }}>
-          {eur(state.saved)} de {eur(m.cashTotal)}
-        </Text>
-        <Bar onBrand value={(state.saved / m.cashTotal) * 100} />
-        <Body onBrand>{Number.isFinite(months) && months > 0 ? `Ao ritmo de ${eur(state.monthlySaving)}/mês, chegas lá em ${monthYearFromNow(months)}.` : ' '}</Body>
-      </Card>
+    <Screen kicker={`Olá, ${state.name}`} title={headline} overlay={<Fab label="Registar" onPress={() => router.push('/nova-despesa')} />}>
+      {state.sample ? (
+        <Pressable onPress={restart} accessibilityRole="button">
+          <Card style={{ backgroundColor: t.surface, borderColor: t.surface }}>
+            <Text style={{ color: t.ink, fontWeight: '600' }}>Estás a ver dados de exemplo.</Text>
+            <Text style={{ color: t.brand, fontWeight: '600' }}>Começar com os meus números ›</Text>
+          </Card>
+        </Pressable>
+      ) : null}
+
+      <Link href="/casa" asChild>
+        <Pressable accessibilityRole="link">
+          <Card hero>
+            <Label onBrand>Entrada e custos da casa</Label>
+            <Text style={{ color: t.onBrand, fontSize: 28, fontWeight: '700' }}>
+              {eur(state.saved)} <Text style={{ fontSize: 18, fontWeight: '400' }}>de {eur(m.cashTotal)}</Text>
+            </Text>
+            <Bar onBrand value={(state.saved / Math.max(1, m.cashTotal)) * 100} />
+            <Body onBrand>
+              {Number.isFinite(months) && months > 0
+                ? `Poupando ${eur(state.monthlySaving)} por mês, chegas lá em ${monthYearFromNow(months)}. Prestação prevista: ${eur(m.paymentWithInsurance)}/mês.`
+                : months === 0
+                  ? `Prestação prevista: ${eur(m.paymentWithInsurance)}/mês.`
+                  : 'Toca para ajustar a casa e o plano.'}
+            </Body>
+            <Text style={{ color: t.onBrand, fontWeight: '600' }}>Ver simulação ›</Text>
+          </Card>
+        </Pressable>
+      </Link>
+
+      <Link href="/orcamento" asChild>
+        <Pressable accessibilityRole="link">
+          <Card>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <H3>Este mês</H3>
+              <Text style={{ color: t.mute, fontSize: 13 }}>Saúde financeira {score}/100</Text>
+            </View>
+            {hasTx ? (
+              <>
+                <Text style={{ color: t.ink, fontSize: 16 }}>
+                  Gastaste <Text style={{ fontWeight: '700' }}>{eur(budget.spent)}</Text> de {eur(state.income)}.
+                </Text>
+                <Bar value={spentPct} over={spentPct > 100} />
+                <Text style={{ color: free >= 0 ? t.brand : t.warn, fontWeight: '600', fontSize: 16 }}>
+                  {free >= 0 ? `Ainda tens ${eur(free)} livres depois das metas.` : `Faltam ${eur(-free)} para cumprires as metas este mês.`}
+                </Text>
+              </>
+            ) : (
+              <Body mute>Ainda sem despesas registadas. Regista à medida que gastas, ou importa o extrato do banco em Orçamento.</Body>
+            )}
+          </Card>
+        </Pressable>
+      </Link>
+
+      {steps.length ? (
+        <Card>
+          <H3>O que fazer a seguir</H3>
+          {steps.map((s) => (
+            <Link key={s.title} href={s.href} asChild>
+              <Pressable accessibilityRole="link" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.rule }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: t.ink, fontWeight: '600', fontSize: 15 }}>{s.title}</Text>
+                  <Body mute>{s.note}</Body>
+                </View>
+                <Text style={{ color: t.brand, fontWeight: '600' }}>{s.tab} ›</Text>
+              </Pressable>
+            </Link>
+          ))}
+        </Card>
+      ) : null}
 
       <Card>
-        <H3>{`Chegas aos ${eur(m.cashTotal)} da entrada em ${Number.isFinite(months) ? monthYearFromNow(months) : '—'}`}</H3>
+        <H3>{Number.isFinite(months) ? 'Como cresce a tua poupança' : 'A tua poupança nos próximos 3 anos'}</H3>
         <LineChart
-          height={220}
+          height={200}
           yFormat={(v) => `${Math.round(v / 1000)} mil €`}
-          target={{ value: m.cashTotal, label: 'Meta' }}
+          target={{ value: m.cashTotal, label: 'Meta da casa' }}
           series={[{ label: 'Poupança', values: savingsPath(state.saved, state.monthlySaving, horizon, depositNet), color: t.brand }]}
-          marker={Number.isFinite(months) && months > 0 ? { index: months, label: `Meta em ${mLabel(months)}` } : undefined}
+          marker={Number.isFinite(months) && months > 0 ? { index: months, label: mLabel(months) } : undefined}
           xLabels={[
             { index: 0, label: 'Hoje' },
             { index: Math.round(horizon / 2), label: mLabel(Math.round(horizon / 2)) },
             { index: horizon, label: mLabel(horizon) },
           ]}
         />
-        <ChartCaption>
-          Poupando {eur(state.monthlySaving)} por mês. Num depósito a {pct(depositNet, 2)} líquidos, os juros somam cerca de{' '}
-          {eur(savingsPath(state.saved, state.monthlySaving, horizon, depositNet)[horizon] - savingsPath(state.saved, state.monthlySaving, horizon)[horizon])} até{' '}
-          {mLabel(horizon)}.
-        </ChartCaption>
+        <ChartCaption>Inclui juros de um depósito a {pct(depositNet, 2)} líquidos.</ChartCaption>
       </Card>
 
-      <Link href="/metas" asChild>
-        <Pressable accessibilityRole="link">
-          <Card>
-            <Label>Este mês, depois das despesas e das metas</Label>
-            <Text style={{ color: free >= 0 ? t.brand : t.warn, fontSize: 26, fontWeight: '600' }}>{free >= 0 ? `${eur(free)} livres` : `Faltam ${eur(-free)}`}</Text>
-            <Body mute>Rendimento {eur(state.income)} menos despesas {eur(budget.spent)} menos o que vai para as metas. Ver metas →</Body>
-          </Card>
-        </Pressable>
-      </Link>
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
-        {cards.map((c) => (
-          <Card key={c.k} style={{ flexGrow: 1, flexBasis: 220 }}>
-            <Label>{c.k}</Label>
-            <Text style={{ color: t.ink, fontSize: 24, fontWeight: '600' }}>{c.v}</Text>
-            <Bar value={c.bar} over={c.over} />
-            <Body mute>{c.note}</Body>
-          </Card>
-        ))}
-      </View>
-
-      <Card>
-        <H3>Próximos passos</H3>
-        {steps.map((s) => (
-          <Link key={s.title} href={s.href} asChild>
-            <Pressable accessibilityRole="link" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.rule }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: t.ink, fontWeight: '600', fontSize: 15 }}>{s.title}</Text>
-                <Body mute>{s.note}</Body>
-              </View>
-              <Text style={{ color: t.brand, fontWeight: '600', backgroundColor: t.surface, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, overflow: 'hidden' }}>{s.tab}</Text>
-            </Pressable>
-          </Link>
-        ))}
-      </Card>
-      <Body mute>Simulações informativas. Não constituem aconselhamento financeiro nem recomendação personalizada.</Body>
+      <Pressable onPress={restart} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Text style={{ color: t.mute, textAlign: 'center' }}>Recomeçar com outras respostas</Text>
+      </Pressable>
+      <Body mute>Simulações informativas. Não constituem aconselhamento financeiro.</Body>
     </Screen>
   );
 }

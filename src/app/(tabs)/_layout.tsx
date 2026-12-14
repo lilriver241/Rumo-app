@@ -1,9 +1,13 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
+import { useStore } from '@/state/store';
 import { FlagIcon, GrowIcon, HomeIcon, HouseIcon, WalletIcon } from '@/components/icons';
 import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
   const t = useTheme();
+  const { state, loaded } = useStore();
+  if (!loaded) return null;
+  if (!state.onboarded) return <Redirect href="/bem-vindo" />;
   return (
     <Tabs
       screenOptions={{

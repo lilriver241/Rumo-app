@@ -4,13 +4,14 @@ import { summarize } from '@/lib/budget';
 import { simulateMortgage } from '@/lib/credit';
 import { eur, monthYearFromNow } from '@/lib/format';
 import { freeCashAfterGoals, Goal, goalStatus } from '@/lib/plan';
-import { useStore } from '@/state/store';
-import { useTheme } from '@/theme';
+import { useCategories, useStore } from '@/state/store';
+import { noOutline, useTheme } from '@/theme';
 
 export default function Goals() {
   const t = useTheme();
   const { state, update } = useStore();
-  const budget = summarize(state.income, state.transactions);
+  const cats = useCategories();
+  const budget = summarize(state.income, state.transactions, cats);
   const m = simulateMortgage(state.mortgage);
   const house: Goal = { id: 'casa', name: 'Entrada e custos da casa', target: m.cashTotal, saved: state.saved, monthly: state.monthlySaving };
   const all = [house, ...state.goals];
@@ -68,7 +69,7 @@ export default function Goals() {
                   value={g.name}
                   onChangeText={(v) => setGoal(g.id, { name: v })}
                   accessibilityLabel="Nome da meta"
-                  style={{ flex: 1, minWidth: 0, fontSize: 20, fontFamily: 'Georgia', color: t.ink, paddingVertical: 4 }}
+                  style={[{ flex: 1, minWidth: 0, fontSize: 20, fontFamily: 'Georgia', color: t.ink, paddingVertical: 4 }, noOutline]}
                 />
               )}
               {!isHouse ? (

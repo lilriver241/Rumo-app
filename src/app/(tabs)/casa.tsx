@@ -1,6 +1,6 @@
 import { Linking, Text, View } from 'react-native';
 import { ChartCaption, LineChart, StackedBars } from '@/components/charts';
-import { Bar, Big, Body, Card, Fields, H3, Label, NumberField, Row, Screen, Segmented, Toggle } from '@/components/ui';
+import { Bar, Big, Body, Card, Disclosure, Fields, H3, Label, NumberField, Row, Screen, Segmented, Toggle } from '@/components/ui';
 import { DSTI_LIMIT, MortgageInput, monthsToGoal, RateType, simulateMortgage } from '@/lib/credit';
 import { eur, monthYearFromNow, pct } from '@/lib/format';
 import { amortizationByYear, amortizeVsInvest } from '@/lib/plan';
@@ -32,18 +32,57 @@ export default function House() {
         : 'Folgada: abaixo de 35% do rendimento.';
 
   return (
-    <Screen kicker="Simulador de crédito habitação" title="Quanto pagas por mês, e quanto custa tudo">
+    <Screen kicker="Simulador de crédito habitação" title={`Prestação de ${eur(r.paymentWithInsurance)} por mês`}>
       <Card>
-        <Big size={44}>{eur(r.payment, 2)}</Big>
+        <H3>A tua casa</H3>
+        <Fields>
+          <NumberField label="Preço da casa" suffix="€" value={i.price} onChange={(v) => set({ price: v })} />
+          <NumberField label="Entrada" suffix="%" value={100 - i.financingPct} onChange={(v) => set({ financingPct: Math.max(0, Math.min(100, 100 - v)) })} hint={`${eur(i.price - r.loan)} · o banco empresta ${eur(r.loan)}`} />
+        </Fields>
+        <Fields>
+          <NumberField label="Prazo" suffix="anos" value={i.years} onChange={(v) => set({ years: Math.min(40, v) })} />
+          <NumberField label="Rendimento líquido do agregado" suffix="€/mês" value={i.householdIncome} onChange={(v) => set({ householdIncome: v })} />
+        </Fields>
+        <Disclosure title="Mais opções: taxa, spread, seguros, IMT jovem">
+          <Segmented<RateType>
+            value={i.rateType}
+            onChange={(v) => set({ rateType: v, baseRate: v === 'fixed' ? 3.4 : Math.round(EURIBOR_12M.value * 100) / 100 })}
+            options={[{ value: 'variable', label: 'Taxa variável' }, { value: 'fixed', label: 'Taxa fixa' }]}
+          />
+          <Fields>
+            <NumberField label={fixed ? 'Taxa fixa (TAN)' : 'Euribor 12 meses'} suffix="%" value={i.baseRate} onChange={(v) => set({ baseRate: v })} />
+            <NumberField label="Spread" suffix="%" value={i.spread} disabled={fixed} onChange={(v) => set({ spread: v })} />
+          </Fields>
+          <Fields>
+            <NumberField label="Seguros" suffix="€/mês" value={i.insuranceMonthly} onChange={(v) => set({ insuranceMonthly: v })} />
+            <NumberField label="Comissões iniciais" suffix="€" value={i.bankFees} onChange={(v) => set({ bankFees: v })} />
+          </Fields>
+          <Fields>
+            <NumberField label="Outras prestações" suffix="€/mês" value={i.otherDebtMonthly} onChange={(v) => set({ otherDebtMonthly: v })} />
+            <NumberField label="Escritura e registos" suffix="€" value={i.deedCosts} onChange={(v) => set({ deedCosts: v })} />
+          </Fields>
+          <Toggle label="Tenho até 35 anos e é a primeira habitação própria permanente" value={i.young} onChange={(v) => set({ young: v })} />
+          <Body mute>
+            Euribor 12 meses de {pct(EURIBOR_12M.value, 3)} no fecho de {EURIBOR_12M.asOf}.{' '}
+            <Text style={{ color: t.brand }} onPress={() => Linking.openURL(EURIBOR_12M.source)}>
+              Fonte
+            </Text>
+            . Spread, seguros e comissões são exemplos: troca pelos valores da proposta do banco (FINE).
+          </Body>
+        </Disclosure>
+      </Card>
+      <Card>
+        <Label>Prestação mensal com seguros</Label>
+        <Big size={44}>{eur(r.paymentWithInsurance, 2)}</Big>
         <Body mute>
-          Prestação de {eur(r.loan)} a {i.years} anos, TAN {pct(r.nominalRate, 2)}. Com seguros: {eur(r.paymentWithInsurance, 2)}/mês.
+          Empréstimo de {eur(r.loan)} a {i.years} anos, TAN {pct(r.nominalRate, 2)}. Sem seguros: {eur(r.payment, 2)}.
         </Body>
         {r.scenarios.length ? (
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             {r.scenarios.map((s) => (
               <View key={s.delta} style={{ flex: 1, borderRadius: 12, padding: 10, alignItems: 'center', backgroundColor: s.delta === 0 ? t.brand : t.surface }}>
                 <Text style={{ fontSize: 12, color: s.delta === 0 ? t.bg : t.mute }}>{s.delta === 0 ? 'Euribor atual' : `Euribor ${s.delta > 0 ? '+1' : '−1'} p.p.`}</Text>
-                <Text style={{ fontWeight: '700', color: s.delta === 0 ? t.bg : t.ink, fontVariant: ['tabular-nums'] }}>{eur(s.payment)}</Text>
+                <Text style={{ fontWeight: '700', color: s.delta === 0 ? t.bg : t.ink, fontVariant: ['tabular-nums'] }}>{eur(s.payment + i.insuranceMonthly)}</Text>
               </View>
             ))}
           </View>
@@ -66,33 +105,6 @@ export default function House() {
         </Card>
       </View>
 
-      <Card>
-        <H3>Os teus dados</H3>
-        <Segmented<RateType>
-          value={i.rateType}
-          onChange={(v) => set({ rateType: v, baseRate: v === 'fixed' ? 3.4 : Math.round(EURIBOR_12M.value * 100) / 100 })}
-          options={[{ value: 'variable', label: 'Taxa variável' }, { value: 'fixed', label: 'Taxa fixa' }]}
-        />
-        <Fields>
-          <NumberField label="Preço da casa" suffix="€" value={i.price} onChange={(v) => set({ price: v })} />
-          <NumberField label="Financiamento" suffix="%" value={i.financingPct} onChange={(v) => set({ financingPct: Math.min(100, v) })} />
-          <NumberField label="Prazo" suffix="anos" value={i.years} onChange={(v) => set({ years: Math.min(40, v) })} />
-          <NumberField label={fixed ? 'Taxa fixa (TAN)' : 'Euribor 12 meses'} suffix="%" value={i.baseRate} onChange={(v) => set({ baseRate: v })} />
-          <NumberField label="Spread" suffix="%" value={i.spread} disabled={fixed} onChange={(v) => set({ spread: v })} />
-          <NumberField label="Seguros" suffix="€/mês" value={i.insuranceMonthly} onChange={(v) => set({ insuranceMonthly: v })} />
-          <NumberField label="Comissões iniciais" suffix="€" value={i.bankFees} onChange={(v) => set({ bankFees: v })} />
-          <NumberField label="Rendimento líquido do agregado" suffix="€/mês" value={i.householdIncome} onChange={(v) => set({ householdIncome: v })} />
-          <NumberField label="Outras prestações" suffix="€/mês" value={i.otherDebtMonthly} onChange={(v) => set({ otherDebtMonthly: v })} />
-        </Fields>
-        <Toggle label="Tenho até 35 anos e é a primeira habitação própria permanente" value={i.young} onChange={(v) => set({ young: v })} />
-        <Body mute>
-          Euribor 12 meses de {pct(EURIBOR_12M.value, 3)} no fecho de {EURIBOR_12M.asOf}.{' '}
-          <Text style={{ color: t.brand }} onPress={() => Linking.openURL(EURIBOR_12M.source)}>
-            Fonte
-          </Text>
-          . Spread, seguros e comissões são exemplos: troca pelos valores da tua FINE.
-        </Body>
-      </Card>
 
       {!fixed ? (
         <Card>
