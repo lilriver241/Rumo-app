@@ -1,7 +1,8 @@
-import { Link, router } from 'expo-router';
-import { useState } from 'react';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Sparkline, useCandleColors } from '@/components/candles';
+import { Aprender } from '@/components/aprender';
 import { Comparador } from '@/components/comparador';
 import { Body, Card, H3, Segmented, Screen } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
@@ -95,18 +96,24 @@ function Mercados() {
 }
 
 export default function Investir() {
-  const [tab, setTab] = useState<'mercados' | 'comparar'>('mercados');
+  const { vista } = useLocalSearchParams<{ vista?: string }>();
+  const [tab, setTab] = useState<'mercados' | 'aprender' | 'comparar'>('mercados');
+  useEffect(() => {
+    if (vista === 'comparar' || vista === 'aprender' || vista === 'mercados') setTab(vista);
+  }, [vista]);
+  const titles = { mercados: 'Mercados', aprender: 'Aprender', comparar: 'Onde rende mais a mesma poupança' };
   return (
-    <Screen kicker="Investir" title={tab === 'mercados' ? 'Mercados' : 'Onde rende mais a mesma poupança'}>
+    <Screen kicker="Investir" title={titles[tab]}>
       <Segmented
         options={[
           { value: 'mercados', label: 'Mercados' },
-          { value: 'comparar', label: 'Comparar produtos' },
+          { value: 'aprender', label: 'Aprender' },
+          { value: 'comparar', label: 'Comparar' },
         ]}
         value={tab}
         onChange={setTab}
       />
-      {tab === 'mercados' ? <Mercados /> : <Comparador />}
+      {tab === 'mercados' ? <Mercados /> : tab === 'aprender' ? <Aprender /> : <Comparador />}
     </Screen>
   );
 }

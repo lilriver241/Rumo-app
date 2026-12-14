@@ -13,6 +13,7 @@ function Navigator() {
       <Stack.Screen name="nova-despesa" options={{ presentation: 'modal', title: 'Novo registo' }} />
       <Stack.Screen name="ativo/[symbol]" options={{ title: '' }} />
       <Stack.Screen name="ia" options={{ title: 'Assistente de IA' }} />
+      <Stack.Screen name="aprender/[id]" options={{ title: 'Aprender' }} />
     </Stack>
   );
 }
