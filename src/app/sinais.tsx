@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useCandleColors } from '@/components/candles';
 import { RulePicker } from '@/components/rule-test';
-import { Body, Button, Card, Chips, H3, Screen } from '@/components/ui';
+import { Body, Button, Card, Chips, Disclosure, H3, Screen } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
 import { backtest, closedCandles, ruleState, signalKey, signals } from '@/lib/strategy';
 import { useAllAssets, useMarketIndex } from '@/state/market';
@@ -62,7 +62,7 @@ export default function Sinais() {
     <Screen inStack title="Sinais">
       <Chips options={[{ value: 'meus', label: 'Favoritos e carteira' }, { value: 'todos', label: 'Todos os ativos' }]} value={scope} onChange={setScope} />
       <Card>
-        <H3>Regra que estás a acompanhar</H3>
+        <H3>Escolhe uma regra</H3>
         <RulePicker />
       </Card>
 
@@ -73,11 +73,31 @@ export default function Sinais() {
         </Card>
       ) : (
         <>
+          <Card>
+            <H3>O que a regra faria hoje</H3>
+            {rows.map(({ a, inside, signals: ss }) => (
+              <Pressable
+                key={a.symbol}
+                onPress={() => router.push({ pathname: '/ativo/[symbol]', params: { symbol: a.symbol } })}
+                accessibilityRole="button"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.rule }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: t.ink, fontSize: 15 }}>{a.name}</Text>
+                  <Text style={{ color: t.mute, fontSize: 12 }}>{ss.length ? `desde ${new Date(ss.at(-1)!.time * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'sem mudanças no histórico'}</Text>
+                </View>
+                <Text style={{ color: inside == null ? t.mute : inside ? col.up : col.down, fontWeight: '600' }}>{inside == null ? 'Sem dados' : inside ? '▲ Ter' : '▼ Não ter'}</Text>
+              </Pressable>
+            ))}
+            {failed ? <Body mute>{`${failed} ${failed === 1 ? 'ativo ficou' : 'ativos ficaram'} de fora porque as cotações não abriram.`}</Body> : null}
+          </Card>
+
           {tested.length ? (
             <Card>
-              <H3>Esta regra compensa?</H3>
+              <H3>No passado, compensou?</H3>
               <Body>{`Rendeu mais do que comprar e manter em ${better} de ${tested.length} ativos, já com custos e imposto. Teve quedas menores em ${calmer}.`}</Body>
               {better < tested.length / 2 ? <Body>Neste período, quem comprou e não mexeu ficou melhor na maioria dos ativos. Lê os sinais como informação, não como uma ordem para comprar ou vender.</Body> : null}
+              <Disclosure title="Ver ativo a ativo">
               <View>
                 <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}>
                   <Text style={{ flex: 1 }} />
@@ -93,6 +113,7 @@ export default function Sinais() {
                 ))}
               </View>
               <Body mute>Resultado líquido nos últimos 4 anos, aproximadamente. A negrito, o melhor dos dois. Experimentar várias regras e ficar com a que ganhou no passado é uma forma fácil de te enganares.</Body>
+              </Disclosure>
             </Card>
           ) : null}
 
@@ -127,25 +148,6 @@ export default function Sinais() {
                 </View>
               );
             })}
-          </Card>
-
-          <Card>
-            <H3>Estado de cada ativo</H3>
-            {rows.map(({ a, inside, signals: ss }) => (
-              <Pressable
-                key={a.symbol}
-                onPress={() => router.push({ pathname: '/ativo/[symbol]', params: { symbol: a.symbol } })}
-                accessibilityRole="button"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.rule }}
-              >
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: t.ink, fontSize: 15 }}>{a.name}</Text>
-                  <Text style={{ color: t.mute, fontSize: 12 }}>{ss.length ? `desde ${new Date(ss.at(-1)!.time * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'sem mudanças no histórico'}</Text>
-                </View>
-                <Text style={{ color: inside == null ? t.mute : inside ? col.up : col.down, fontWeight: '600' }}>{inside == null ? 'Sem dados' : inside ? '▲ Dentro' : '▼ Fora'}</Text>
-              </Pressable>
-            ))}
-            {failed ? <Body mute>{`${failed} ${failed === 1 ? 'ativo ficou' : 'ativos ficaram'} de fora porque as cotações não abriram.`}</Body> : null}
           </Card>
         </>
       )}

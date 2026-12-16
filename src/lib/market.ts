@@ -1,3 +1,4 @@
+import { aboutAsset } from './about';
 // Indicadores técnicos e estatísticas de um ativo a partir de velas diárias.
 export type Candle = [time: number, open: number, high: number, low: number, close: number, volume: number];
 
@@ -198,7 +199,8 @@ export function searchAssets<T extends Pick<AssetSummary, 'symbol' | 'name'>>(li
   const rank = (a: T) => {
     const n = plain(a.name);
     const s = plain(a.symbol).replace('^', '');
-    return n.startsWith(q) || s.startsWith(q) ? 0 : n.split(/[\s(]+/).some((w) => w.startsWith(q)) ? 1 : n.includes(q) || s.includes(q) ? 2 : 3;
+    const what = plain(aboutAsset(a.symbol));
+    return n.startsWith(q) || s.startsWith(q) ? 0 : n.split(/[\s(]+/).some((w) => w.startsWith(q)) ? 1 : n.includes(q) || s.includes(q) || what.split(/[\s(]+/).some((w) => w.startsWith(q)) ? 2 : 3;
   };
   return list.map((a) => ({ a, r: rank(a) })).filter((x) => x.r < 3).sort((x, y) => x.r - y.r).map((x) => x.a);
 }

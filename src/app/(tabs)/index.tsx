@@ -154,7 +154,7 @@ export default function Carteira() {
               {open.map((p) => {
                 const price = prices[p.symbol];
                 const rate = eurRate(p.currency, daySec(today), fx);
-                return <ListRow key={p.symbol} symbol={p.symbol} title={p.name} note={`${quantityText(p.quantity)} un.`} value={price == null || rate == null ? 'Sem cotação' : cash(p.quantity * price * rate, 'EUR')} change={price == null ? null : (price / p.avgPrice - 1) * 100} onPress={() => openAsset(p.symbol)} />;
+                return <ListRow key={p.symbol} symbol={p.symbol} title={p.name} note={`${quantityText(p.quantity)} un.${price != null && rate != null && r && r.value > 0 && open.length > 1 ? ` · ${Math.round((p.quantity * price * rate * 100) / r.value)}% do investido` : ''}`} value={price == null || rate == null ? 'Sem cotação' : cash(p.quantity * price * rate, 'EUR')} change={price == null ? null : (price / p.avgPrice - 1) * 100} onPress={() => openAsset(p.symbol)} />;
               })}
             </View>
             {sim ? <Row left="Dinheiro disponível" right={cash(balance, 'EUR')} /> : null}

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, TextInput } from 'react-native';
 import { AssetChecklist } from '@/components/asset-checklist';
-import { Body, Button, Card, Chips, Fields, H3, NumberField } from '@/components/ui';
+import { Body, Button, Card, Chips, Disclosure, Fields, H3, NumberField, RadioList } from '@/components/ui';
 import { Bot, STRATEGIES, Strategy, strategyOf, yearsBefore } from '@/lib/bot';
 import { todayIso } from '@/lib/input';
 import { useStore } from '@/state/store';
@@ -30,7 +30,7 @@ export default function NovoBot() {
 
   const create = () => {
     if (!symbols.length) return setError('Escolhe pelo menos um ativo.');
-    if (capital < 50) return setError('Põe pelo menos 50 € fictícios.');
+    if (capital < 50) return setError('Põe pelo menos 50 €.');
     const today = todayIso();
     const bot: Bot = {
       id: `${Date.now()}`,
@@ -52,36 +52,36 @@ export default function NovoBot() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 28, maxWidth: 640, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
       <Card>
-        <H3>Estratégia</H3>
-        <Chips options={STRATEGIES.map((s) => ({ value: s.id, label: s.label }))} value={strategy} onChange={setStrategy} />
-        <Body>{strategyOf(strategy).about}</Body>
+        <H3>1. Como deve investir?</H3>
+        <RadioList options={STRATEGIES.map((s) => ({ value: s.id, label: s.label, note: s.about }))} value={strategy} onChange={setStrategy} />
       </Card>
 
       <Card>
-        <H3>{`Ativos (${symbols.length})`}</H3>
-        <Body mute>O dinheiro é dividido em partes iguais.</Body>
+        <H3>2. Em quê?</H3>
+        <Body mute>{symbols.length > 1 ? `${symbols.length} escolhidos. O dinheiro divide-se em partes iguais.` : 'Podes escolher vários. O dinheiro divide-se em partes iguais.'}</Body>
         <AssetChecklist value={symbols} onChange={(v) => { setError(''); setSymbols(v); }} max={MAX} />
       </Card>
 
       <Card>
-        <H3>Dinheiro e limites</H3>
+        <H3>3. Com quanto?</H3>
         <Fields>
-          <NumberField label="Dinheiro fictício" suffix="€" value={capital} onChange={(v) => setCapital(Math.max(0, v))} />
-          <NumberField label="Para se perder" suffix="%" value={maxLoss} onChange={(v) => setMaxLoss(Math.min(99, Math.max(0, v)))} hint="Vende tudo e para. 0 desliga." />
-          <NumberField label="Vende um ativo se cair" suffix="%" value={stop} onChange={(v) => setStop(Math.min(99, Math.max(0, v)))} hint="Desde a compra. 0 desliga." />
+          <NumberField label="Dinheiro de treino" suffix="€" value={capital} onChange={(v) => setCapital(Math.max(0, v))} />
         </Fields>
       </Card>
 
       <Card>
-        <H3>Começar quando?</H3>
+        <H3>4. A partir de quando?</H3>
         <Chips options={STARTS} value={years} onChange={setYears} />
-        <Body mute>{years === '0' ? 'Começa na próxima abertura. É o teste mais honesto, mas precisa de tempo.' : 'Vês já como se teria portado. Daqui para a frente, o bot continua sozinho e a app separa as duas partes.'}</Body>
+        <Body mute>{years === '0' ? 'Começa na próxima sessão da bolsa. É o teste mais honesto, mas precisa de tempo.' : 'Mostra já como se teria portado e continua sozinho a partir de hoje. O passado não garante o futuro.'}</Body>
       </Card>
 
-      <Card>
-        <H3>Nome</H3>
-        <TextInput value={name} onChangeText={setName} maxLength={40} placeholder={strategyOf(strategy).label} placeholderTextColor={t.mute} accessibilityLabel="Nome do bot" style={[{ backgroundColor: t.surface, borderRadius: 12, minHeight: 50, paddingHorizontal: 14, fontSize: 16, color: t.ink }, noOutline]} />
-      </Card>
+      <Disclosure title="Limites de perda e nome">
+        <Fields>
+          <NumberField label="Parar se perder" suffix="%" value={maxLoss} onChange={(v) => setMaxLoss(Math.min(99, Math.max(0, v)))} hint="Vende tudo e para. 0 desliga." />
+          <NumberField label="Vender um ativo se cair" suffix="%" value={stop} onChange={(v) => setStop(Math.min(99, Math.max(0, v)))} hint="Desde a compra. 0 desliga." />
+        </Fields>
+        <TextInput value={name} onChangeText={setName} maxLength={40} placeholder={`Nome: ${strategyOf(strategy).label}`} placeholderTextColor={t.mute} accessibilityLabel="Nome do bot" style={[{ backgroundColor: t.surface, borderRadius: 12, minHeight: 50, paddingHorizontal: 14, fontSize: 16, color: t.ink }, noOutline]} />
+      </Disclosure>
 
       {error ? <Text accessibilityRole="alert" style={{ color: t.warn, fontSize: 15 }}>{error}</Text> : null}
       <Button title="Criar bot" onPress={create} />

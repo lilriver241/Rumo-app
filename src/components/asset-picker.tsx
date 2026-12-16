@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Badge } from '@/components/asset-row';
+import { aboutAsset } from '@/lib/about';
 import { money } from '@/lib/format';
 import { AssetSummary, searchAssets } from '@/lib/market';
 import { noOutline, useTheme } from '@/theme';
@@ -12,7 +13,7 @@ export function SearchField({ value, onChange, autoFocus }: { value: string; onC
       value={value}
       onChangeText={onChange}
       autoFocus={autoFocus}
-      placeholder="Procurar por nome ou símbolo"
+      placeholder="Procurar: Apple, ouro, banco…"
       placeholderTextColor={t.mute}
       autoCorrect={false}
       accessibilityLabel="Procurar ativo"
@@ -33,7 +34,7 @@ export function AssetPicker({ assets, value, onChange, first }: { assets: AssetS
       <Badge symbol={a.symbol} size={36} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{a.name}</Text>
-        <Text style={{ color: t.mute, fontSize: 13 }}>{money(a.last, a.currency)}</Text>
+        <Text numberOfLines={1} style={{ color: t.mute, fontSize: 13 }}>{`${money(a.last, a.currency)} · ${aboutAsset(a.symbol, a.kind)}`}</Text>
       </View>
       <Text style={{ color: t.mute, fontSize: 14, fontWeight: '600' }}>{right}</Text>
     </Pressable>
@@ -50,7 +51,7 @@ export function AssetPicker({ assets, value, onChange, first }: { assets: AssetS
             setOpen(false);
             setQ('');
           },
-          a.kind,
+          '',
         ),
       )}
       {q.trim() && !list.length ? <Text style={{ color: t.mute, fontSize: 14, paddingVertical: 8 }}>Nenhum ativo com esse nome. O Rumo só tem os ativos da lista dos Mercados.</Text> : null}

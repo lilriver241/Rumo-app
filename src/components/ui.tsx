@@ -181,7 +181,7 @@ export function Segmented<T extends string>({ options, value, onChange, compact 
 }
 
 /** Linha que leva a outro ecrã. Para o que é secundário, em vez de mais um botão grande. */
-export function LinkRow({ title, note, onPress, done }: { title: string; note?: string; onPress: () => void; done?: boolean }) {
+export function LinkRow({ title, note, onPress, done, value }: { title: string; note?: string; onPress: () => void; done?: boolean; value?: string }) {
   const t = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}${done ? ', feito' : ''}`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.rule, opacity: pressed ? 0.6 : 1 })}>
@@ -194,8 +194,30 @@ export function LinkRow({ title, note, onPress, done }: { title: string; note?: 
         <Text style={{ color: done ? t.mute : t.ink, fontSize: 16, fontWeight: '600' }}>{title}</Text>
         {note && !done ? <Text style={{ color: t.mute, fontSize: 13, lineHeight: 18 }}>{note}</Text> : null}
       </View>
+      {value ? <Text style={{ color: t.mute, fontSize: 15 }}>{value}</Text> : null}
       {done ? null : <Text style={{ color: t.mute, fontSize: 20 }}>›</Text>}
     </Pressable>
+  );
+}
+
+/** Escolha única com a explicação à vista, para quem não conhece os nomes. */
+export function RadioList<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string; note: string }[]; value: T; onChange: (v: T) => void }) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="radiogroup">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${o.label}. ${o.note}`} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.rule }}>
+            <View style={{ width: 22, height: 22, marginTop: 1, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? t.ink : t.mute }} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{o.label}</Text>
+              <Text style={{ color: t.mute, fontSize: 13, lineHeight: 18 }}>{o.note}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 

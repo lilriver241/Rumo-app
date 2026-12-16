@@ -34,14 +34,14 @@ export default function Comparar() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 28, maxWidth: 640, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-      <Body>{`Todas as estratégias com ${CAPITAL} € fictícios, os mesmos ativos e os custos da tua corretora.`}</Body>
+      <Body>{`O que teria acontecido a ${CAPITAL} € com cada estratégia, nos mesmos ativos e com os custos da tua corretora.`}</Body>
       <Disclosure title={`Ativos usados (${symbols.length})`} initiallyOpen={!symbols.length}>
         <AssetChecklist value={symbols} onChange={setSymbols} max={10} />
       </Disclosure>
       {!symbols.length ? <Body>Escolhe pelo menos um ativo.</Body> : !rows ? <ActivityIndicator color={t.ink} /> : null}
       {rows && best ? (
         <Card>
-          <H3>{`Nos últimos 3 anos: ${strategyOf(best.strategy).label}`}</H3>
+          <H3>{`Rendeu mais: ${strategyOf(best.strategy).label}`}</H3>
           <Body>{bestShort && bestShort.strategy !== best.strategy ? `No último ano ganhou outra: ${strategyOf(bestShort.strategy).label}. Quando a vencedora muda com o período, é sinal de que pode ser sorte.` : 'Também foi a que mais rendeu no último ano.'}</Body>
           <View>
             <View style={{ flexDirection: 'row', gap: 6, paddingVertical: 6 }}>

@@ -1,3 +1,4 @@
+import { aboutAsset } from '@/lib/about';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
@@ -111,7 +112,7 @@ export default function Ativo() {
                 <Badge symbol={data.symbol} />
                 <View style={{ flex: 1 }}>
                   <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 18, fontWeight: '700' }}>{data.name}</Text>
-                  <Text style={{ color: t.mute, fontSize: 13 }}>{`${data.symbol} · ${data.kind}`}</Text>
+                  <Text style={{ color: t.mute, fontSize: 13 }}>{`${aboutAsset(data.symbol, data.kind)} · ${data.symbol}`}</Text>
                 </View>
               </View>
               <Text style={{ color: t.ink, fontFamily: display, fontWeight: '700', fontSize: 42, lineHeight: 50, letterSpacing: -1.2, marginTop: 8, fontVariant: ['tabular-nums'] }}>{fmt(price)}</Text>

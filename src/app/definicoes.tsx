@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { Body, Button, Card, Chips, Disclosure, Fields, H3, NumberField } from '@/components/ui';
+import { ScrollView, View } from 'react-native';
+import { Body, Button, Card, Chips, Disclosure, Fields, H3, LinkRow, NumberField } from '@/components/ui';
 import { BROKERS, brokerOf, OrderCosts } from '@/lib/order';
-import { useApiKey } from '@/state/secrets';
+import { useApiKey, useLiveKey } from '@/state/secrets';
 import { deleteOldData, hasOldData, useStore } from '@/state/store';
 
 /** Diz quantas operações ainda não estão em nenhuma cópia (o identificador começa pela hora do registo). */
@@ -17,6 +17,7 @@ function backupNote(last: string | null, ops: { id: string }[]): string {
 export default function Definicoes() {
   const { state, update } = useStore();
   const { key } = useApiKey();
+  const { key: liveKey } = useLiveKey();
   const [ask, setAsk] = useState<'conta' | 'antigos' | null>(null);
   const [old, setOld] = useState(false);
   useEffect(() => {
@@ -28,17 +29,11 @@ export default function Definicoes() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 28, maxWidth: 640, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
       <Card>
-        <H3>Cópia de segurança</H3>
-        <Body>{backupNote(state.lastBackup, state.operations)}</Body>
-        <Button title="Guardar ou repor cópia" onPress={() => router.push('/copia')} />
-      </Card>
-
-      <Card>
-        <H3>Custos da tua corretora</H3>
-        <Body>Toca na tua corretora. O simulador passa a usar os custos dela.</Body>
+        <H3>Que corretora usas?</H3>
+        <Body>As compras de treino passam a ter os custos dela.</Body>
         <Chips options={BROKERS.map((b) => ({ value: b.id, label: b.label }))} value={brokerOf(state.orderCosts)} onChange={(id) => update({ orderCosts: BROKERS.find((b) => b.id === id)!.costs })} />
         <Body mute>Valores de dezembro de 2026. Confirma no preçário, porque podem mudar.</Body>
-        <Disclosure title="Outra corretora ou ajustar valores">
+        <Disclosure title="Outra corretora, ou mudar os custos">
         <Fields>
           <NumberField label="Comissão fixa" suffix="€" value={state.orderCosts.commission} onChange={(v) => setCost({ commission: Math.max(0, v) })} />
           <NumberField label="Comissão sobre o valor" suffix="%" value={state.orderCosts.commissionPct} onChange={(v) => setCost({ commissionPct: Math.min(10, Math.max(0, v)) })} />
@@ -49,13 +44,8 @@ export default function Definicoes() {
       </Card>
 
       <Card>
-        <H3>Preços ao vivo</H3>
-        <Body mute>A cripto já é ao vivo. Para as ações dos EUA, liga uma chave gratuita.</Body>
-        <Button ghost title="Configurar preços ao vivo" onPress={() => router.push('/ao-vivo')} />
-      </Card>
-
-      <Card>
         <H3>Conta de treino</H3>
+        <Body mute>O dinheiro fictício com que começas.</Body>
         <Fields>
           <NumberField label="Dinheiro inicial" suffix="€" value={state.simCash} onChange={(v) => update({ simCash: Math.max(0, v) })} />
         </Fields>
@@ -72,16 +62,12 @@ export default function Definicoes() {
         ) : null}
       </Card>
 
-      <Card>
-        <H3>Assistente de IA</H3>
-        <Body mute>{key ? 'Ligado com a tua chave.' : 'Funciona sem chave, copiando a pergunta para o Claude. Com chave, a resposta aparece aqui.'}</Body>
-        <Button ghost title="Configurar" onPress={() => router.push('/ia')} />
-      </Card>
-
-      <Card>
-        <H3>Aprender</H3>
-        <Button ghost title="Artigos e podcasts" onPress={() => router.push('/aprender')} />
-      </Card>
+      <View>
+        <LinkRow title="Cópia de segurança" note={backupNote(state.lastBackup, state.operations)} onPress={() => router.push('/copia')} />
+        <LinkRow title="Preços ao vivo" note="A cripto já está. As ações dos EUA precisam de uma chave gratuita." value={liveKey ? 'Ligado' : undefined} onPress={() => router.push('/ao-vivo')} />
+        <LinkRow title="Respostas da IA na app" note="Opcional, com uma chave paga" value={key ? 'Ligado' : undefined} onPress={() => router.push('/ia')} />
+        <LinkRow title="Aprender o básico" note="Artigos curtos e podcasts" onPress={() => router.push('/aprender')} />
+      </View>
 
       {old ? (
         <Card>

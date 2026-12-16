@@ -43,3 +43,10 @@ describe('market', () => {
     expect(searchAssets(l, 'xyz')).toEqual([]);
   });
 });
+
+it('a pesquisa encontra pelo que o ativo é, sem passar à frente do nome', () => {
+  const list = [{ symbol: '4GLD.DE', name: 'Xetra-Gold' }, { symbol: 'JPM', name: 'JPMorgan' }, { symbol: 'BCP.LS', name: 'BCP' }];
+  expect(searchAssets(list, 'ouro').map((a) => a.symbol)).toEqual(['4GLD.DE']);
+  expect(searchAssets(list, 'banco').map((a) => a.symbol)).toEqual(['JPM', 'BCP.LS']);
+  expect(searchAssets(list, 'bcp').map((a) => a.symbol)).toEqual(['BCP.LS']);
+});

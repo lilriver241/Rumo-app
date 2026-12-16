@@ -17,13 +17,12 @@ export default function IaDefinicoes() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Assistente de IA' }} />
+      <Stack.Screen options={{ title: 'Respostas na app' }} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16, maxWidth: 720, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         <Card>
-          <H3>Como funciona</H3>
-          <Body>A IA (Claude, da Anthropic) lê os números do gráfico, procura notícias recentes e explica o ativo tendo em conta a tua carteira.</Body>
-          <Body>Sem chave: em cada ativo tens "Copiar para o Claude", para colares a pergunta no Claude normal.</Body>
-          <Body mute>{`Com chave: a resposta aparece dentro do Rumo. Criar a chave é grátis, mas cada análise gasta créditos comprados à Anthropic. Os planos Max e Team do Claude incluem créditos mensais para isto. Modelo: ${AI_MODEL}.`}</Body>
+          <H3>Não é obrigatório</H3>
+          <Body>Sem chave, tocas numa pergunta, colas no Claude e recebes lá a resposta, de graça.</Body>
+          <Body mute>{`Com chave, a resposta aparece aqui na app. Criar a chave é grátis, mas cada resposta gasta créditos comprados à Anthropic. Os planos Max e Team do Claude incluem créditos mensais para isto. Modelo: ${AI_MODEL}.`}</Body>
         </Card>
         <Card>
           <H3>A tua chave</H3>

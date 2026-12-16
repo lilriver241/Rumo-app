@@ -68,24 +68,26 @@ export default function Copia() {
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
       <Card>
         <H3>Guardar</H3>
-        <Body>Cria um ficheiro com as tuas operações, os bots, os favoritos, os sinais e os custos da corretora.</Body>
-        <Body mute>O ficheiro tem os teus investimentos e não está protegido por palavra-passe. Guarda-o num sítio só teu. A chave da IA não vai incluída.</Body>
+        <Body>Guarda um ficheiro com tudo o que tens na app. Se trocares de telemóvel, é ele que traz tudo de volta.</Body>
         <Row left="Última cópia" right={state.lastBackup ? when(state.lastBackup) : 'nenhuma'} />
         <Button title="Guardar num ficheiro" onPress={save} />
-        <Button ghost title="Copiar como texto" onPress={copy} />
-        <Body mute>Se o ficheiro não funcionar no teu telemóvel, copia o texto e cola-o nas Notas.</Body>
+        <Body mute>Não tem palavra-passe, por isso guarda-o num sítio só teu. As chaves não vão incluídas.</Body>
+        <Disclosure title="O ficheiro não funciona?">
+          <Body mute>Copia tudo como texto e cola numa nota.</Body>
+          <Button ghost title="Copiar como texto" onPress={copy} />
+        </Disclosure>
         {msg ? <Text accessibilityRole="alert" style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{msg}</Text> : null}
       </Card>
 
       <Card>
-        <H3>Repor</H3>
+        <H3>Trazer de volta</H3>
         <Body>Escolhe um ficheiro guardado antes. Vês o que tem dentro antes de mudares alguma coisa.</Body>
         {found ? (
           <>
             <Row left="Cópia de" right={when(found.createdAt)} />
             <Row left="Operações reais" right={`${found.state.operations.filter((o) => o.mode === 'real').length}`} />
             <Row left="Bots" right={`${found.state.bots.length}`} />
-            <Row left="Operações simuladas" right={`${found.state.operations.filter((o) => o.mode === 'simulada').length}`} />
+            <Row left="Operações de treino" right={`${found.state.operations.filter((o) => o.mode === 'simulada').length}`} />
             <Text style={{ color: t.warn, fontSize: 14 }}>{`Vai substituir tudo o que tens agora neste dispositivo, incluindo ${state.operations.length} ${state.operations.length === 1 ? 'operação' : 'operações'}.`}</Text>
             <Button
               title="Substituir pelos dados da cópia"

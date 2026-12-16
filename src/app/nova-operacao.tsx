@@ -95,12 +95,14 @@ export default function NovaOperacao() {
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 18, maxWidth: 560, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-        <Body mute>Regista aqui o que já fizeste na corretora. O Rumo não envia ordens.</Body>
+        <Body mute>{mode === 'real' ? 'Escreve aqui o que já compraste ou vendeste na corretora.' : 'Escreve aqui uma compra ou venda passada da conta de treino.'}</Body>
         <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
           <Segmented<Operation['side']> value={side} onChange={setSide} options={[{ value: 'compra', label: 'Compra' }, { value: 'venda', label: 'Venda' }]} />
           <Segmented<OperationMode> value={mode} onChange={setMode} options={[{ value: 'real', label: 'Real' }, { value: 'simulada', label: 'Treino' }]} />
         </View>
         {index ? <AssetPicker assets={index.assets.filter((a) => a.kind !== 'Índice')} value={symbol} onChange={setSymbol} first={state.favorites} /> : <Body mute>À espera das cotações…</Body>}
+        {asset ? (
+          <>
         <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
           <Field label="Quantidade" value={qty} onChange={setQty} placeholder="ex.: 2,5" />
           <Field label={`Preço por unidade${asset ? ` (${asset.currency})` : ''}`} value={price} onChange={setPrice} placeholder={asset ? `último: ${String(asset.last).replace('.', ',')}` : 'ex.: 120,40'} />
@@ -111,6 +113,8 @@ export default function NovaOperacao() {
         {asset && n(qty) > 0 && n(price) > 0 ? <Body>{`${side === 'compra' ? 'Total pago' : 'Total recebido'}: ${cash(total, asset.currency)}`}</Body> : null}
         {error ? <Text accessibilityRole="alert" style={{ color: t.warn, fontSize: 14 }}>{error}</Text> : null}
         <Button title="Guardar operação" onPress={save} />
+          </>
+        ) : index ? <Body mute>Escolhe o ativo para continuares.</Body> : null}
       </ScrollView>
     </SafeAreaView>
   );

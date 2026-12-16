@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Sparkline, useCandleColors } from '@/components/candles';
+import { aboutAsset } from '@/lib/about';
 import { money, signedPct } from '@/lib/format';
 import { AssetSummary } from '@/lib/market';
 import { useTheme } from '@/theme';
@@ -39,4 +40,4 @@ export function ListRow({ symbol, title, note, value, change, middle, onPress }:
 export const dayChange = (a: AssetSummary) => (a.prevClose ? (a.last / a.prevClose - 1) * 100 : null);
 export const openAsset = (symbol: string) => router.push({ pathname: '/ativo/[symbol]', params: { symbol } });
 
-export const AssetRow = ({ a }: { a: AssetSummary }) => <ListRow symbol={a.symbol} title={a.name} note={a.kind} value={money(a.last, a.currency)} change={dayChange(a)} middle={<Sparkline values={a.spark} width={44} height={24} />} onPress={() => openAsset(a.symbol)} />;
+export const AssetRow = ({ a }: { a: AssetSummary }) => <ListRow symbol={a.symbol} title={a.name} note={aboutAsset(a.symbol, a.kind)} value={money(a.last, a.currency)} change={dayChange(a)} middle={<Sparkline values={a.spark} width={44} height={24} />} onPress={() => openAsset(a.symbol)} />;
