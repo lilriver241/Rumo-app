@@ -33,6 +33,8 @@ function useJson<T>(path: string | null): Loadable<T> & { reload: () => void } {
 }
 
 export const useMarketIndex = () => useJson<{ updatedAt: string; assets: AssetSummary[] }>('index.json');
+/** Dólares por euro, dia a dia. */
+export const useFx = () => useJson<{ usdPerEur: [number, number][] }>('fx.json');
 export const useAsset = (file: string | null) => useJson<AssetData>(file);
 
 /** Descarrega o histórico de todos os ativos da lista, para calcular os sinais. Um que falhe não bloqueia os outros. */

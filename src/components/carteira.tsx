@@ -1,13 +1,18 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useCandleColors } from '@/components/candles';
-import { Body, Button, Card, H3, Row, Segmented } from '@/components/ui';
-import { cash, money, signedPct } from '@/lib/format';
-import { OperationMode, positions, totals } from '@/lib/portfolio';
-import { useMarketIndex } from '@/state/market';
+import { LineChart } from '@/components/charts';
+import { Body, Button, Card, Disclosure, Fields, H3, NumberField, Row, Segmented } from '@/components/ui';
+import { todayIso } from '@/lib/budget';
+import { cash, eur, money, signedPct } from '@/lib/format';
+import { eurReport, history, OperationMode, positions, Serie, simBalance } from '@/lib/portfolio';
+import { useAllAssets, useFx, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
 import { useTheme } from '@/theme';
+
+const BENCHMARK = 'VWCE.DE';
+const shortDay = (s: number) => new Date(s * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
 
 const qty = (v: number) => new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 8 }).format(v);
 const gainText = (v: number, cur: string) => (Math.abs(v) < 0.005 ? cash(0, cur) : `${v > 0 ? '+' : '−'}${cash(Math.abs(v), cur)}`);
@@ -24,7 +29,23 @@ export function Carteira() {
   const ops = state.operations.filter((o) => o.mode === mode);
   const { list } = positions(ops);
   const prices = Object.fromEntries((index?.assets ?? []).map((a) => [a.symbol, a.last]));
-  const tot = totals(list, prices);
+  const kinds = Object.fromEntries((index?.assets ?? []).map((a) => [a.symbol, a.kind]));
+  const { data: fxData, error: fxError } = useFx();
+  const fx: Serie = fxData?.usdPerEur ?? [];
+  const today = todayIso();
+  const ready = !!index && (!!fxData || !!fxError);
+  const r = ready && ops.length ? eurReport(ops, prices, kinds, fx, today) : null;
+  const symbols = [...new Set([BENCHMARK, ...ops.map((o) => o.symbol)])];
+  const { data: assets } = useAllAssets(ops.length ? (index?.assets ?? []).filter((a) => symbols.includes(a.symbol)).map((a) => a.file) : []);
+  const curve = useMemo(() => {
+    if (!assets || !ready) return [];
+    const closes: Record<string, Serie> = Object.fromEntries(assets.map((a) => [a.symbol, a.candles.map((c) => [c[0], c[4]] as [number, number])]));
+    return history(state.operations.filter((o) => o.mode === mode), closes, closes[BENCHMARK] ?? [], fxData?.usdPerEur ?? [], today);
+  }, [assets, ready, state.operations, mode, fxData, today]);
+  const lastPoint = curve[curve.length - 1];
+  const step = Math.max(1, Math.floor(curve.length / 200));
+  const points = curve.filter((_, i) => i % step === 0 || i === curve.length - 1);
+  const balance = simBalance(state.simCash, ops, fx);
   const open = list.filter((p) => p.quantity > 0);
 
   const remove = (id: string) => {
@@ -60,16 +81,56 @@ export function Carteira() {
         </Card>
       ) : null}
 
-      {tot.map((x) => (
-        <Card key={x.currency}>
-          <H3>{`Total em ${x.currency}`}</H3>
-          <Row left="Valor atual" right={cash(x.value, x.currency)} strong />
-          <Row left="Custo, com comissões" right={cash(x.cost, x.currency)} />
-          <Row left="Ganho por fechar" right={x.cost ? `${gainText(x.gain, x.currency)} (${signedPct((x.gain / x.cost) * 100, 1)})` : cash(0, x.currency)} />
-          <Row left="Ganho já fechado" right={gainText(x.realized, x.currency)} />
-          {x.missing ? <Body mute>{`${x.missing} ${x.missing === 1 ? 'posição sem cotação não entra' : 'posições sem cotação não entram'} no valor nem no ganho.`}</Body> : null}
+      {mode === 'simulada' && ready ? (
+        <Card>
+          <Row left="Dinheiro disponível" right={cash(balance, 'EUR')} strong />
+          <Row left="Conta simulada, no total" right={cash(balance + (r?.value ?? 0), 'EUR')} />
+          <Disclosure title="Mudar o dinheiro inicial">
+            <Fields>
+              <NumberField label="Começar com" suffix="€" value={state.simCash} onChange={(v) => update({ simCash: Math.max(0, v) })} />
+            </Fields>
+          </Disclosure>
         </Card>
-      ))}
+      ) : null}
+
+      {r ? (
+        <Card>
+          <H3>A tua carteira em euros</H3>
+          <Row left="Valor atual" right={cash(r.value, 'EUR')} strong />
+          <Row left="Puseste, menos o que já tiraste" right={cash(r.netInvested, 'EUR')} />
+          <Row left="Ganho total, antes de imposto" right={gainText(r.gain, 'EUR')} />
+          <Row left={`Mais-valias das vendas de ${today.slice(0, 4)}`} right={gainText(r.yearGain, 'EUR')} />
+          <Row left={`Imposto estimado dessas vendas`} right={cash(r.yearTax, 'EUR')} />
+          <Row left={r.taxIfSold < -0.005 ? 'Imposto que poupavas se vendesses tudo hoje' : 'Imposto a mais se vendesses tudo hoje'} right={cash(Math.abs(r.taxIfSold), 'EUR')} />
+          {r.missing.length ? <Body mute>{`Sem cotação ou câmbio, fora destas contas: ${r.missing.join(', ')}.`}</Body> : null}
+          <Body mute>Câmbio do dia de cada operação e o mais recente para o valor atual. Dividendos que tenhas recebido não estão incluídos.</Body>
+        </Card>
+      ) : null}
+
+      {points.length > 2 && lastPoint ? (
+        <Card>
+          <H3>Evolução</H3>
+          <Body>
+            {(() => {
+              const d = lastPoint.value - lastPoint.benchmark;
+              if (Math.abs(d) < 1) return 'Estás praticamente igual a ter posto o mesmo dinheiro, nas mesmas datas, num ETF mundial.';
+              return `Tens ${cash(Math.abs(d), 'EUR')} ${d > 0 ? 'a mais' : 'a menos'} do que se tivesses posto o mesmo dinheiro, nas mesmas datas, num ETF mundial (VWCE).`;
+            })()}
+          </Body>
+          <LineChart
+            height={220}
+            series={[
+              { label: 'ETF mundial', values: points.map((x) => Math.max(0, x.benchmark)), color: t.mute, dashed: true },
+              { label: 'Tu', values: points.map((x) => x.value), color: t.brand },
+            ]}
+            xLabels={[
+              { index: 0, label: shortDay(points[0].day) },
+              { index: points.length - 1, label: shortDay(lastPoint.day) },
+            ]}
+            yFormat={(v) => eur(v)}
+          />
+        </Card>
+      ) : null}
 
       {open.length ? (
         <Card>
@@ -110,7 +171,7 @@ export function Carteira() {
           ))}
         </Card>
       ) : null}
-      <Body mute>Os ganhos usam o preço médio e não servem para o IRS, que segue a ordem das compras. Os registos ficam só neste dispositivo.</Body>
+      <Body mute>O imposto é uma estimativa a 28%, com a redução por tempo de detenção e a saírem primeiro as compras mais antigas. Não trata o englobamento. Confirma antes de entregares o IRS. Os registos ficam só neste dispositivo.</Body>
     </>
   );
 }

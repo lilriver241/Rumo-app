@@ -69,7 +69,7 @@ function Mercados() {
       {error && !data ? (
         <Card>
           <H3>Ainda sem cotações</H3>
-          <Body mute>As cotações são atualizadas automaticamente de 2 em 2 horas. Se acabaste de instalar, volta daqui a pouco.</Body>
+          <Body mute>As cotações são atualizadas várias vezes por dia. Se acabaste de instalar, volta daqui a pouco.</Body>
           <Pressable onPress={reload} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ color: t.brand, fontWeight: '600' }}>Tentar outra vez</Text>
           </Pressable>
@@ -90,7 +90,7 @@ function Mercados() {
         : null}
       {data ? (
         <Body mute>
-          {`Preços de fecho diário (fonte: Yahoo Finance), atualizados às ${new Date(data.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Para seguir outro ativo, pede-me para o juntar à lista.`}
+          {`Preços do Yahoo Finance, com atraso, recolhidos a ${new Date(data.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Para seguir outro ativo, pede-me para o juntar à lista.`}
         </Body>
       ) : null}
     </>

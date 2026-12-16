@@ -5,9 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Atualiza as cotações: de 2 em 2 horas nos dias úteis, 1 vez ao fim de semana (cripto)
-    - cron: '20 7-21/2 * * 1-5'
-    - cron: '20 12 * * 0,6'
+    # Atualiza as cotações. O GitHub atrasa e salta execuções agendadas, por isso pedimos
+    # mais vezes do que precisamos, fora dos minutos mais concorridos.
+    - cron: '11,41 7-22 * * 1-5'
+    - cron: '23 8-23/3 * * 0,6'
 
 permissions:
   contents: read

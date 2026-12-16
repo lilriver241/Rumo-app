@@ -14,7 +14,7 @@ export type AssetSummary = {
   updatedAt: string;
 };
 
-export type AssetData = { symbol: string; name: string; kind: string; currency: string; exchange?: string; candles: Candle[]; updatedAt: string };
+export type AssetData = { symbol: string; name: string; kind: string; currency: string; exchange?: string; candles: Candle[]; updatedAt: string; /** Dividendos por unidade, na data em que o preço os desconta. */ dividends?: [time: number, amount: number][]; /** A última vela já é de uma sessão terminada. */ lastClosed?: boolean };
 
 export const RANGES = ['1M', '3M', '6M', '1A', '5A'] as const;
 export type Range = (typeof RANGES)[number];

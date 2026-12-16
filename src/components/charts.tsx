@@ -105,6 +105,11 @@ export function LineChart({
             />
           ))}
           {ends.map(({ s, y: ly }) => (
+            <SvgText fontFamily={FONT} key={`h${s.label}`} x={x(s.values.length - 1) - 6} y={ly - 10} fontSize={12} fill={t.bg} stroke={t.bg} strokeWidth={5} strokeLinejoin="round" fontWeight="600" textAnchor="end">
+              {s.label}
+            </SvgText>
+          ))}
+          {ends.map(({ s, y: ly }) => (
             <SvgText fontFamily={FONT} key={`e${s.label}`} x={x(s.values.length - 1) - 6} y={ly - 10} fontSize={12} fill={s.color} fontWeight="600" textAnchor="end">
               {s.label}
             </SvgText>

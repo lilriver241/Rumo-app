@@ -49,7 +49,8 @@ export function CandleChart({
   const n = candles.length;
 
   const padL = 4;
-  const padR = 56; // eixo de preços à direita, como nas plataformas de trading
+  // largura conforme o preço: "355,58 US$" precisa de mais espaço do que "4,69 €"
+  const padR = Math.max(56, Math.ceil(Math.max(0, ...candles.map((c) => format(c[4]).length)) * 6.2) + 10); // eixo de preços à direita, como nas plataformas de trading
   const priceH = height;
   const volH = 44;
   const rsiH = 70;
@@ -210,7 +211,7 @@ export function CandleChart({
 
             {xLabels.map((i) => (
               <SvgText key={`x${i}`} x={x(i)} y={total - 4} fontSize={10} fill={t.mute} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} fontFamily={FONT}>
-                {fmtDate(candles[i][0], !longRange)}
+                {longRange ? fmtDate(candles[i][0], false) : new Date(candles[i][0] * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'numeric' })}
               </SvgText>
             ))}
 

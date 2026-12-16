@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Operation, positions, totals } from './portfolio';
+import { daySec, eurReport, history, Operation, positions, Serie, simBalance, totals } from './portfolio';
 
 const op = (p: Partial<Operation>): Operation => ({ id: Math.random().toString(), date: '2026-01-10', symbol: 'EDP.LS', name: 'EDP', currency: 'EUR', side: 'compra', quantity: 10, price: 4, fees: 0, mode: 'real', ...p });
 
@@ -23,5 +23,38 @@ describe('carteira', () => {
     expect(t).toHaveLength(2);
     expect(t[0]).toMatchObject({ currency: 'EUR', value: 50, gain: 10, missing: 1 });
     expect(t[1]).toMatchObject({ currency: 'USD', value: 210, gain: 10, missing: 0 });
+  });
+});
+
+describe('em euros', () => {
+  const fx: Serie = [[daySec('2026-01-01'), 1.0], [daySec('2026-06-01'), 1.25]];
+  const aapl = (p: Partial<Operation>) => op({ symbol: 'AAPL', currency: 'USD', price: 100, quantity: 10, ...p });
+  it('usa o câmbio do dia da compra e o de hoje', () => {
+    const r = eurReport([aapl({})], { AAPL: 150 }, { AAPL: 'Ação' }, fx, '2026-07-01');
+    expect(r.netInvested).toBeCloseTo(1000);
+    expect(r.value).toBeCloseTo(1200);
+    expect(r.taxIfSold).toBeCloseTo(56);
+  });
+  it('nas vendas saem primeiro as compras mais antigas', () => {
+    const ops = [op({ price: 4 }), op({ date: '2026-02-10', price: 6 }), op({ date: '2026-03-10', side: 'venda', price: 7 })];
+    const r = eurReport(ops, { 'EDP.LS': 7 }, {}, fx, '2026-07-01');
+    expect(r.yearGain).toBeCloseTo(30);
+    expect(r.yearTax).toBeCloseTo(8.4);
+    expect(r.taxIfSold).toBeCloseTo(2.8);
+  });
+  it('a perda por realizar abate ao imposto do ano', () => {
+    const ops = [op({ price: 4 }), op({ date: '2026-02-10', price: 9 }), op({ date: '2026-03-10', side: 'venda', price: 7 })];
+    expect(eurReport(ops, { 'EDP.LS': 7 }, {}, fx, '2026-07-01').taxIfSold).toBeCloseTo(-5.6);
+  });
+  it('evolução comparada com o mesmo dinheiro noutro ativo', () => {
+    const s: Serie = [[daySec('2026-01-01'), 4], [daySec('2026-01-12'), 5]];
+    const b: Serie = [[daySec('2026-01-01'), 10], [daySec('2026-01-12'), 11]];
+    const h = history([op({})], { 'EDP.LS': s }, b, fx, '2026-01-12');
+    expect(h).toHaveLength(3);
+    expect(h[0]).toMatchObject({ value: 40, invested: 40, benchmark: 40 });
+    expect(h[2]).toMatchObject({ value: 50, invested: 40, benchmark: 44 });
+  });
+  it('saldo simulado', () => {
+    expect(simBalance(1000, [op({ fees: 1 }), op({ side: 'venda', quantity: 5, price: 6, fees: 1 })], fx)).toBeCloseTo(1000 - 41 + 29);
   });
 });

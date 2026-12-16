@@ -6,12 +6,19 @@ import { CandleChart, useCandleColors } from '@/components/candles';
 import { RuleTest } from '@/components/rule-test';
 import { Body, Button, Card, Chips, H3, Row } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
-import { assetStats, describeForAI, Range, RANGES, rsi, sliceRange, sma, toWeekly } from '@/lib/market';
+import { AssetData, assetStats, describeForAI, Range, RANGES, rsi, sliceRange, sma, toWeekly } from '@/lib/market';
 import { closedCandles, ruleById, ruleState, signals } from '@/lib/strategy';
 import { useAsset } from '@/state/market';
 import { useStore } from '@/state/store';
 import { useUserContext } from '@/state/user-context';
 import { useTheme } from '@/theme';
+
+/** Diz se o preço é o fecho ou ainda está a mexer, e de quando é. */
+function priceLabel(d: AssetData): string {
+  const day = new Date(d.candles[d.candles.length - 1][0] * 1000).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
+  const at = new Date(d.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return d.lastClosed === false ? `Sessão de ${day} ainda aberta. Preço recolhido a ${at}.` : `Fecho de ${day}. Recolhido a ${at}.`;
+}
 
 const QUICK = ['Serve para o dinheiro da entrada da casa?', 'Quanto poderia perder num ano mau?', 'Há alternativa mais diversificada ou barata?'];
 
@@ -41,7 +48,7 @@ export default function Ativo() {
     return { candles: visible, ma1: m1.slice(off), ma2: m2.slice(off), rsi: r.slice(off), labels: (weekly ? ['MM10s', 'MM40s'] : ['MM50', 'MM200']) as [string, string] };
   }, [data, range]);
 
-  const closed = useMemo(() => (data ? closedCandles(data.candles, data.updatedAt, data.symbol, data.kind) : []), [data]);
+  const closed = useMemo(() => (data ? closedCandles(data) : []), [data]);
   const marks = useMemo(() => signals(closed, state.rule), [closed, state.rule]);
   const rule = ruleById(state.rule);
   const inside = ruleState(closed, state.rule).at(-1);
@@ -75,6 +82,7 @@ export default function Ativo() {
                 <Text style={{ color: t.ink, fontSize: 34, fontFamily: 'Georgia' }}>{fmt(stats.last)}</Text>
                 <Text style={{ color: dayChg == null ? t.mute : dayChg >= 0 ? col.up : col.down, fontSize: 16, fontWeight: '600' }}>{`${signedPct(dayChg)} no último dia`}</Text>
               </View>
+              <Text style={{ color: t.mute, fontSize: 13 }}>{priceLabel(data)}</Text>
             </View>
 
             <Card>
@@ -87,7 +95,7 @@ export default function Ativo() {
               {data.kind !== 'Índice' ? <Button ghost title="Registar operação neste ativo" onPress={() => router.push({ pathname: '/nova-operacao', params: { symbol: data.symbol } })} /> : null}
             </Card>
 
-            <RuleTest candles={closed} />
+            <RuleTest candles={closed} kind={data.kind} dividends={data.dividends} />
 
             <Card>
               <H3>Em números</H3>

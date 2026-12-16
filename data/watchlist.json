@@ -11,6 +11,10 @@
   { "symbol": "AAPL", "name": "Apple", "kind": "Ação" },
   { "symbol": "MSFT", "name": "Microsoft", "kind": "Ação" },
   { "symbol": "NVDA", "name": "NVIDIA", "kind": "Ação" },
+  { "symbol": "BCP.LS", "name": "BCP", "kind": "Ação" },
+  { "symbol": "ASML.AS", "name": "ASML", "kind": "Ação" },
+  { "symbol": "AMZN", "name": "Amazon", "kind": "Ação" },
+  { "symbol": "GOOGL", "name": "Alphabet (Google)", "kind": "Ação" },
   { "symbol": "BTC-EUR", "name": "Bitcoin", "kind": "Cripto" },
   { "symbol": "ETH-EUR", "name": "Ethereum", "kind": "Cripto" }
 ]

@@ -5,7 +5,7 @@ import { useCandleColors } from '@/components/candles';
 import { RulePicker } from '@/components/rule-test';
 import { Body, Button, Card, H3 } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
-import { closedCandles, ruleState, signalKey, signals } from '@/lib/strategy';
+import { backtest, closedCandles, ruleState, signalKey, signals } from '@/lib/strategy';
 import { useAllAssets, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
 import { useTheme } from '@/theme';
@@ -23,15 +23,19 @@ export function Sinais() {
   const rows = useMemo(
     () =>
       (assets ?? []).map((a) => {
-        const c = closedCandles(a.candles, a.updatedAt, a.symbol, a.kind);
-        return { a, last: c[c.length - 1], inside: ruleState(c, state.rule).at(-1) ?? null, signals: signals(c, state.rule) };
+        const c = closedCandles(a);
+        return { a, last: c[c.length - 1], inside: ruleState(c, state.rule).at(-1) ?? null, signals: signals(c, state.rule), test: backtest(c, state.rule, { costPct: state.tradeCostPct, kind: a.kind, dividends: a.dividends }) };
       }),
-    [assets, state.rule],
+    [assets, state.rule, state.tradeCostPct],
   );
   const recent = useMemo(() => {
     const since = Date.now() / 1000 - RECENT_DAYS * 86400;
     return rows.flatMap((r) => r.signals.filter((s) => s.time >= since).map((s) => ({ ...r, s }))).sort((x, y) => y.s.time - x.s.time);
   }, [rows]);
+
+  const tested = rows.flatMap((r) => (r.test ? [{ a: r.a, rule: r.test.rule, hold: r.test.hold }] : [])).sort((x, y) => y.rule.netPct - y.hold.netPct - (x.rule.netPct - x.hold.netPct));
+  const better = tested.filter((x) => x.rule.netPct > x.hold.netPct).length;
+  const calmer = tested.filter((x) => x.rule.maxDrawdownPct > x.hold.maxDrawdownPct).length;
 
   const decide = (key: string, v: 'segui' | 'ignorei' | null) => {
     const next = { ...state.signalDecisions };
@@ -44,7 +48,7 @@ export function Sinais() {
     return (
       <Card>
         <H3>Ainda sem cotações</H3>
-        <Body mute>Os sinais precisam das cotações, que são atualizadas de 2 em 2 horas.</Body>
+        <Body mute>Os sinais precisam das cotações, que são atualizadas várias vezes por dia.</Body>
         <Button ghost title="Tentar outra vez" onPress={reload} />
       </Card>
     );
@@ -94,6 +98,28 @@ export function Sinais() {
               );
             })}
           </Card>
+
+          {tested.length ? (
+            <Card>
+              <H3>Esta regra compensa?</H3>
+              <Body>{`Rendeu mais do que comprar e manter em ${better} de ${tested.length} ativos, já com custos e imposto. Teve quedas menores em ${calmer}.`}</Body>
+              <View>
+                <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}>
+                  <Text style={{ flex: 1 }} />
+                  <Text style={{ width: 78, textAlign: 'right', color: t.mute, fontSize: 12, fontWeight: '600' }}>Regra</Text>
+                  <Text style={{ width: 78, textAlign: 'right', color: t.mute, fontSize: 12, fontWeight: '600' }}>Manter</Text>
+                </View>
+                {tested.map((x) => (
+                  <View key={x.a.symbol} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.rule }}>
+                    <Text style={{ flex: 1, color: t.ink, fontSize: 14 }}>{x.a.name}</Text>
+                    <Text style={{ width: 78, textAlign: 'right', color: t.ink, fontSize: 14, fontWeight: x.rule.netPct > x.hold.netPct ? '700' : '400', fontVariant: ['tabular-nums'] }}>{signedPct(x.rule.netPct, 1)}</Text>
+                    <Text style={{ width: 78, textAlign: 'right', color: t.ink, fontSize: 14, fontWeight: x.hold.netPct >= x.rule.netPct ? '700' : '400', fontVariant: ['tabular-nums'] }}>{signedPct(x.hold.netPct, 1)}</Text>
+                  </View>
+                ))}
+              </View>
+              <Body mute>Resultado líquido nos últimos 4 anos, aproximadamente. A negrito, o melhor dos dois. Experimentar várias regras e ficar com a que ganhou no passado é uma forma fácil de te enganares.</Body>
+            </Card>
+          ) : null}
 
           <Card>
             <H3>Estado de cada ativo</H3>

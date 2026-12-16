@@ -34,6 +34,8 @@ export interface AppState {
   tradeCostPct: number;
   /** Operações que a pessoa registou (a app não envia ordens). */
   operations: Operation[];
+  /** Dinheiro fictício com que começa a carteira simulada (€). */
+  simCash: number;
   /** O que decidiu em cada sinal. */
   signalDecisions: Record<string, 'segui' | 'ignorei'>;
   /** Já passou pelas boas-vindas. */
@@ -80,6 +82,7 @@ export const INITIAL_STATE: AppState = {
   rule: 'cruzamento',
   tradeCostPct: 0.2,
   operations: [],
+  simCash: 10_000,
   signalDecisions: {},
   onboarded: false,
   sample: true,

@@ -31,8 +31,9 @@ npm run build:web       # exporta a versão web para dist/
 - `src/lib/budget.ts`: categorização por palavras-chave e leitura de CSV em formato português.
 - `src/lib/health.ts`: pontuação de saúde financeira.
 - `src/lib/plan.ts`: trajetória da poupança, plano de amortização anual, amortizar ou investir (com ponto de equilíbrio), metas.
-- `src/lib/strategy.ts`: regras (médias 50/200, preço e média 200, RSI), sinais e teste com o histórico. Sinal no fecho, operação na abertura seguinte, com custos e sem impostos nem dividendos.
-- `src/lib/portfolio.ts`: posições a preço médio e totais por moeda. A app não envia ordens.
+- `src/lib/strategy.ts`: regras (médias 50/200, preço e média 200, RSI), sinais e teste com o histórico. Sinal no fecho, operação na abertura seguinte, com custos, dividendos e imposto.
+- `src/lib/tax.ts`: imposto sobre mais-valias (28%, redução por tempo de detenção, cripto isenta a partir de 365 dias). Rever todos os anos.
+- `src/lib/portfolio.ts`: posições, valor em euros com o câmbio de cada dia, imposto estimado e evolução comparada com o VWCE. A app não envia ordens.
 - `src/components/charts.tsx`: gráficos em react-native-svg (linhas e barras empilhadas).
 - `src/state/store.tsx`: estado e dados de exemplo (Euribor 12 meses de 3,298%, dezembro de 2026).
 

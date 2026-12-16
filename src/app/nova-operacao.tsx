@@ -4,9 +4,9 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Body, Button, Chips, Segmented } from '@/components/ui';
 import { parseAmount, parseDate, todayIso } from '@/lib/budget';
-import { cash } from '@/lib/format';
-import { Operation, OperationMode, positions } from '@/lib/portfolio';
-import { useMarketIndex } from '@/state/market';
+import { cash, money } from '@/lib/format';
+import { daySec, eurRate, Operation, OperationMode, positions, simBalance } from '@/lib/portfolio';
+import { useAsset, useFx, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
 import { noOutline, useTheme } from '@/theme';
 
@@ -49,8 +49,15 @@ export default function NovaOperacao() {
   const [fees, setFees] = useState('');
   const [date, setDate] = useState(todayIso().split('-').reverse().join('/'));
   const [error, setError] = useState('');
+  const [confirmed, setConfirmed] = useState('');
 
   const asset = index?.assets.find((a) => a.symbol === symbol);
+  const { data: full } = useAsset(asset?.file ?? null);
+  const { data: fxData } = useFx();
+  const fx = fxData?.usdPerEur ?? [];
+  const isoDate = parseDate(date);
+  // sessão desse dia ou a anterior, para propor o preço e apanhar enganos
+  const candle = full && full.symbol === symbol && isoDate && isRealDate(isoDate) ? full.candles.filter((c) => c[0] < daySec(isoDate) + 86400).at(-1) : undefined;
   const n = (s: string) => {
     const v = parseAmount(s);
     return Number.isFinite(v) ? v : 0;
@@ -67,6 +74,17 @@ export default function NovaOperacao() {
     if (iso > todayIso()) return setError('A data não pode ser no futuro.');
     const op: Operation = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date: iso, symbol: asset.symbol, name: asset.name, currency: asset.currency, side, quantity: n(qty), price: n(price), fees: n(fees), mode };
     const operations = [...state.operations, op];
+    const oddKey = `${op.symbol}|${op.date}|${op.price}`;
+    if (candle && (op.price > candle[2] * 1.1 || op.price < candle[3] * 0.9) && confirmed !== oddKey) {
+      setConfirmed(oddKey);
+      return setError(`Nessa data o preço andou entre ${money(candle[3], asset.currency)} e ${money(candle[2], asset.currency)}. Se o teu está certo, toca outra vez em Guardar.`);
+    }
+    if (mode === 'simulada' && side === 'compra') {
+      const rate = eurRate(asset.currency, daySec(iso), fx);
+      if (rate == null) return setError('Ainda não tenho o câmbio para esta moeda. Tenta daqui a pouco.');
+      const free = simBalance(state.simCash, state.operations.filter((o) => o.mode === 'simulada'), fx);
+      if (total * rate > free + 0.005) return setError(`Na conta simulada só tens ${cash(free, 'EUR')} e esta compra custa ${cash(total * rate, 'EUR')}.`);
+    }
     const check = positions(operations.filter((o) => o.mode === mode));
     if (check.error) return setError(`${check.error} Confirma a quantidade, a data ou se falta registar uma compra.`);
     update({ operations, ...(params.signal ? { signalDecisions: { ...state.signalDecisions, [params.signal]: 'segui' as const } } : {}) });
@@ -92,6 +110,7 @@ export default function NovaOperacao() {
           <Field label={`Comissão${asset ? ` (${asset.currency})` : ''}`} value={fees} onChange={setFees} placeholder="0" />
           <Field label="Data" value={date} onChange={setDate} placeholder="31/12/2026" numeric={false} />
         </View>
+        {candle && asset ? <Button ghost title={`Usar o fecho de ${new Date(candle[0] * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}: ${money(candle[4], asset.currency)}`} onPress={() => setPrice(String(candle[4]).replace('.', ','))} /> : null}
         {asset && n(qty) > 0 && n(price) > 0 ? <Body>{`${side === 'compra' ? 'Total pago' : 'Total recebido'}: ${cash(total, asset.currency)}`}</Body> : null}
         {error ? <Text accessibilityRole="alert" style={{ color: t.warn, fontSize: 14 }}>{error}</Text> : null}
         <Button title="Guardar operação" onPress={save} />
