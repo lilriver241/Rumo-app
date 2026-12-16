@@ -3,8 +3,10 @@ import { createContext, ReactNode, useContext, useEffect, useMemo, useState } fr
 import { Category, DEFAULT_CATEGORIES, SAMPLE_TRANSACTIONS, Transaction } from '@/lib/budget';
 import { MortgageInput } from '@/lib/credit';
 import { Goal } from '@/lib/plan';
+import { Operation } from '@/lib/portfolio';
 import { ProfilePatch } from '@/lib/profile';
 import { DEFAULT_PRODUCTS, SavingsPlan, SavingsProduct } from '@/lib/savings';
+import { RuleId } from '@/lib/strategy';
 
 /**
  * Estado local do MVP, guardado no dispositivo (AsyncStorage).
@@ -26,6 +28,14 @@ export interface AppState {
   extra: { amount: number; years: number; commissionPct: number; productId: string };
   /** Orçamento mensal por categoria (€). */
   categoryBudgets: Record<string, number>;
+  /** Regra usada nos sinais e no teste com o histórico. */
+  rule: RuleId;
+  /** Custo de cada compra ou venda no teste (%). */
+  tradeCostPct: number;
+  /** Operações que a pessoa registou (a app não envia ordens). */
+  operations: Operation[];
+  /** O que decidiu em cada sinal. */
+  signalDecisions: Record<string, 'segui' | 'ignorei'>;
   /** Já passou pelas boas-vindas. */
   onboarded: boolean;
   /** Está a ver os dados de exemplo. */
@@ -67,6 +77,10 @@ export const INITIAL_STATE: AppState = {
   ],
   extra: { amount: 10_000, years: 10, commissionPct: 0.5, productId: 'etf' },
   categoryBudgets: Object.fromEntries(DEFAULT_CATEGORIES.map((c) => [c.name, c.budget])),
+  rule: 'cruzamento',
+  tradeCostPct: 0.2,
+  operations: [],
+  signalDecisions: {},
   onboarded: false,
   sample: true,
 };

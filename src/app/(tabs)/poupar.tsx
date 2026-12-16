@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Sparkline, useCandleColors } from '@/components/candles';
 import { Aprender } from '@/components/aprender';
+import { Carteira } from '@/components/carteira';
 import { Comparador } from '@/components/comparador';
+import { Sinais } from '@/components/sinais';
 import { Body, Card, H3, Segmented, Screen } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
 import { AssetSummary } from '@/lib/market';
@@ -95,25 +97,30 @@ function Mercados() {
   );
 }
 
+const TITLES = { mercados: 'Mercados', sinais: 'Sinais', carteira: 'A tua carteira', aprender: 'Aprender', comparar: 'Onde rende mais a mesma poupança' };
+type Vista = keyof typeof TITLES;
+
 export default function Investir() {
   const { vista } = useLocalSearchParams<{ vista?: string }>();
-  const [tab, setTab] = useState<'mercados' | 'aprender' | 'comparar'>('mercados');
+  const [tab, setTab] = useState<Vista>('mercados');
   useEffect(() => {
-    if (vista === 'comparar' || vista === 'aprender' || vista === 'mercados') setTab(vista);
+    if (vista && vista in TITLES) setTab(vista as Vista);
   }, [vista]);
-  const titles = { mercados: 'Mercados', aprender: 'Aprender', comparar: 'Onde rende mais a mesma poupança' };
   return (
-    <Screen kicker="Investir" title={titles[tab]}>
+    <Screen kicker="Investir" title={TITLES[tab]}>
       <Segmented
+        compact
         options={[
           { value: 'mercados', label: 'Mercados' },
+          { value: 'sinais', label: 'Sinais' },
+          { value: 'carteira', label: 'Carteira' },
           { value: 'aprender', label: 'Aprender' },
           { value: 'comparar', label: 'Comparar' },
         ]}
         value={tab}
         onChange={setTab}
       />
-      {tab === 'mercados' ? <Mercados /> : tab === 'aprender' ? <Aprender /> : <Comparador />}
+      {tab === 'mercados' ? <Mercados /> : tab === 'sinais' ? <Sinais /> : tab === 'carteira' ? <Carteira /> : tab === 'aprender' ? <Aprender /> : <Comparador />}
     </Screen>
   );
 }

@@ -1,0 +1,101 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Body, Button, Chips, Segmented } from '@/components/ui';
+import { parseAmount, parseDate, todayIso } from '@/lib/budget';
+import { cash } from '@/lib/format';
+import { Operation, OperationMode, positions } from '@/lib/portfolio';
+import { useMarketIndex } from '@/state/market';
+import { useStore } from '@/state/store';
+import { noOutline, useTheme } from '@/theme';
+
+function Field({ label, value, onChange, placeholder, numeric = true }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; numeric?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={{ flex: 1, minWidth: 140, gap: 6 }}>
+      <Text style={{ color: t.ink, fontSize: 14, fontWeight: '500' }}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={t.mute}
+        accessibilityLabel={label}
+        {...(numeric ? { keyboardType: 'decimal-pad' as const, inputMode: 'decimal' as const } : {})}
+        style={[{ borderWidth: 1, borderColor: t.rule, borderRadius: 10, paddingHorizontal: 12, minHeight: 48, fontSize: 16, color: t.ink }, noOutline]}
+      />
+    </View>
+  );
+}
+
+/** Rejeita datas que não existem, como 31/02. */
+const isRealDate = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const x = new Date(Date.UTC(y, m - 1, d));
+  return x.getUTCMonth() === m - 1 && x.getUTCDate() === d;
+};
+
+/** Regista uma operação já feita na corretora (ou simulada). Não envia ordens. */
+export default function NovaOperacao() {
+  const t = useTheme();
+  const { state, update } = useStore();
+  const params = useLocalSearchParams<{ symbol?: string; side?: string; mode?: string; signal?: string }>();
+  const { data: index } = useMarketIndex();
+  const [symbol, setSymbol] = useState<string | null>(params.symbol ?? null);
+  const [side, setSide] = useState<Operation['side']>(params.side === 'venda' ? 'venda' : 'compra');
+  const [mode, setMode] = useState<OperationMode>(params.mode === 'simulada' ? 'simulada' : 'real');
+  const [qty, setQty] = useState('');
+  const [price, setPrice] = useState('');
+  const [fees, setFees] = useState('');
+  const [date, setDate] = useState(todayIso().split('-').reverse().join('/'));
+  const [error, setError] = useState('');
+
+  const asset = index?.assets.find((a) => a.symbol === symbol);
+  const n = (s: string) => {
+    const v = parseAmount(s);
+    return Number.isFinite(v) ? v : 0;
+  };
+  const total = n(qty) * n(price) + (side === 'compra' ? n(fees) : -n(fees));
+
+  const save = () => {
+    const iso = parseDate(date);
+    if (!asset) return setError('Escolhe o ativo.');
+    if (n(qty) <= 0) return setError('Escreve a quantidade.');
+    if (n(price) <= 0) return setError('Escreve o preço por unidade.');
+    if (n(fees) < 0) return setError('A comissão não pode ser negativa.');
+    if (!iso || !isRealDate(iso)) return setError('Escreve a data como 31/12/2026.');
+    if (iso > todayIso()) return setError('A data não pode ser no futuro.');
+    const op: Operation = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date: iso, symbol: asset.symbol, name: asset.name, currency: asset.currency, side, quantity: n(qty), price: n(price), fees: n(fees), mode };
+    const operations = [...state.operations, op];
+    const check = positions(operations.filter((o) => o.mode === mode));
+    if (check.error) return setError(`${check.error} Confirma a quantidade, a data ou se falta registar uma compra.`);
+    update({ operations, ...(params.signal ? { signalDecisions: { ...state.signalDecisions, [params.signal]: 'segui' as const } } : {}) });
+    if (router.canGoBack()) router.back();
+    else router.replace('/poupar');
+  };
+
+  return (
+    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: t.bg }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 18, maxWidth: 560, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+        <Body mute>Regista aqui o que já fizeste na corretora. O Rumo não envia ordens.</Body>
+        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+          <Segmented<Operation['side']> value={side} onChange={setSide} options={[{ value: 'compra', label: 'Compra' }, { value: 'venda', label: 'Venda' }]} />
+          <Segmented<OperationMode> value={mode} onChange={setMode} options={[{ value: 'real', label: 'Real' }, { value: 'simulada', label: 'Simulada' }]} />
+        </View>
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: t.ink, fontSize: 14, fontWeight: '500' }}>Ativo</Text>
+          {index ? <Chips options={index.assets.filter((a) => a.kind !== 'Índice').map((a) => ({ value: a.symbol, label: a.name }))} value={symbol} onChange={setSymbol} /> : <Body mute>À espera das cotações…</Body>}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+          <Field label="Quantidade" value={qty} onChange={setQty} placeholder="ex.: 2,5" />
+          <Field label={`Preço por unidade${asset ? ` (${asset.currency})` : ''}`} value={price} onChange={setPrice} placeholder={asset ? `último: ${String(asset.last).replace('.', ',')}` : 'ex.: 120,40'} />
+          <Field label={`Comissão${asset ? ` (${asset.currency})` : ''}`} value={fees} onChange={setFees} placeholder="0" />
+          <Field label="Data" value={date} onChange={setDate} placeholder="31/12/2026" numeric={false} />
+        </View>
+        {asset && n(qty) > 0 && n(price) > 0 ? <Body>{`${side === 'compra' ? 'Total pago' : 'Total recebido'}: ${cash(total, asset.currency)}`}</Body> : null}
+        {error ? <Text accessibilityRole="alert" style={{ color: t.warn, fontSize: 14 }}>{error}</Text> : null}
+        <Button title="Guardar operação" onPress={save} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

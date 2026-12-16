@@ -161,15 +161,33 @@ export function Toggle({ label, value, onChange }: { label: string; value: boole
   );
 }
 
-export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+/** Botões de escolha em forma de etiqueta. */
+export function Chips<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string }[]; value: T | null; onChange: (v: T) => void }) {
   const t = useTheme();
   return (
-    <View style={[s.seg, { borderColor: t.brand }]}>
+    <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.segItem, on && { backgroundColor: t.brand }]}>
-            <Text style={{ color: on ? t.bg : t.brand, fontWeight: '600' }}>{o.label}</Text>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: 18, backgroundColor: on ? t.brand : 'transparent', borderWidth: 1, borderColor: on ? t.brand : t.rule }}>
+            <Text style={{ color: on ? t.bg : t.ink, fontWeight: '600', fontSize: 13 }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** `compact`: ocupa a largura toda, para 4 ou 5 opções num telemóvel. */
+export function Segmented<T extends string>({ options, value, onChange, compact }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; compact?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={[s.seg, { borderColor: t.brand }, compact && { alignSelf: 'stretch' }]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.segItem, compact && { flexGrow: 1, paddingHorizontal: 4, alignItems: 'center' }, on && { backgroundColor: t.brand }]}>
+            <Text numberOfLines={1} style={{ color: on ? t.bg : t.brand, fontWeight: '600', ...(compact ? { fontSize: 13 } : null) }}>{o.label}</Text>
           </Pressable>
         );
       })}

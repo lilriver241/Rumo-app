@@ -12,7 +12,7 @@ Feita com Expo (SDK 58), React Native e TypeScript, com Expo Router. Corre em iO
 | Orçamento | Rendimento, gasto por categoria face ao orçamento, importação de extrato CSV (`data;descrição;valor`) |
 | Casa | Prestação, cenários de Euribor ±1 p.p., gráfico da Euribor 2026, capital vs juros por ano, amortizar ou investir, TAN, TAEG, MTIC, taxa de esforço, IMT e Imposto do Selo |
 | Metas | Casa, fundo de emergência e outras metas, com o dinheiro livre do mês depois de despesas e metas |
-| Poupar | Valor líquido final de depósito, Certificados de Aforro, PPR e ETF, com hipóteses editáveis |
+| Investir | Mercados (velas, médias, RSI), Sinais (regra escolhida em todos os ativos), Carteira (operações reais ou simuladas registadas à mão), Aprender e Comparar (depósito, Certificados de Aforro, PPR e ETF) |
 
 ## Correr
 
@@ -31,6 +31,8 @@ npm run build:web       # exporta a versão web para dist/
 - `src/lib/budget.ts`: categorização por palavras-chave e leitura de CSV em formato português.
 - `src/lib/health.ts`: pontuação de saúde financeira.
 - `src/lib/plan.ts`: trajetória da poupança, plano de amortização anual, amortizar ou investir (com ponto de equilíbrio), metas.
+- `src/lib/strategy.ts`: regras (médias 50/200, preço e média 200, RSI), sinais e teste com o histórico. Sinal no fecho, operação na abertura seguinte, com custos e sem impostos nem dividendos.
+- `src/lib/portfolio.ts`: posições a preço médio e totais por moeda. A app não envia ordens.
 - `src/components/charts.tsx`: gráficos em react-native-svg (linhas e barras empilhadas).
 - `src/state/store.tsx`: estado e dados de exemplo (Euribor 12 meses de 3,298%, dezembro de 2026).
 

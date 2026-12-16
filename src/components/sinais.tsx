@@ -1,0 +1,121 @@
+import { router } from 'expo-router';
+import { useMemo } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useCandleColors } from '@/components/candles';
+import { RulePicker } from '@/components/rule-test';
+import { Body, Button, Card, H3 } from '@/components/ui';
+import { money, signedPct } from '@/lib/format';
+import { closedCandles, ruleState, signalKey, signals } from '@/lib/strategy';
+import { useAllAssets, useMarketIndex } from '@/state/market';
+import { useStore } from '@/state/store';
+import { useTheme } from '@/theme';
+
+const RECENT_DAYS = 60;
+const day = (s: number) => new Date(s * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+
+export function Sinais() {
+  const t = useTheme();
+  const col = useCandleColors();
+  const { state, update } = useStore();
+  const { data: index, error, reload } = useMarketIndex();
+  const { data: assets, failed } = useAllAssets(index?.assets.map((a) => a.file) ?? []);
+
+  const rows = useMemo(
+    () =>
+      (assets ?? []).map((a) => {
+        const c = closedCandles(a.candles, a.updatedAt, a.symbol, a.kind);
+        return { a, last: c[c.length - 1], inside: ruleState(c, state.rule).at(-1) ?? null, signals: signals(c, state.rule) };
+      }),
+    [assets, state.rule],
+  );
+  const recent = useMemo(() => {
+    const since = Date.now() / 1000 - RECENT_DAYS * 86400;
+    return rows.flatMap((r) => r.signals.filter((s) => s.time >= since).map((s) => ({ ...r, s }))).sort((x, y) => y.s.time - x.s.time);
+  }, [rows]);
+
+  const decide = (key: string, v: 'segui' | 'ignorei' | null) => {
+    const next = { ...state.signalDecisions };
+    if (v) next[key] = v;
+    else delete next[key];
+    update({ signalDecisions: next });
+  };
+
+  if (error && !index)
+    return (
+      <Card>
+        <H3>Ainda sem cotações</H3>
+        <Body mute>Os sinais precisam das cotações, que são atualizadas de 2 em 2 horas.</Body>
+        <Button ghost title="Tentar outra vez" onPress={reload} />
+      </Card>
+    );
+
+  return (
+    <>
+      <Card>
+        <H3>Regra que estás a acompanhar</H3>
+        <RulePicker />
+      </Card>
+
+      {!assets ? (
+        <Card>
+          <ActivityIndicator color={t.brand} />
+          <Body mute>A calcular os sinais…</Body>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <H3>{`Mudanças nos últimos ${RECENT_DAYS} dias`}</H3>
+            {recent.length === 0 ? <Body mute>Nenhum ativo mudou de estado com esta regra. É normal: mudar pouco também poupa comissões.</Body> : null}
+            {recent.map(({ a, s, last }) => {
+              const key = signalKey(a.symbol, state.rule, s.time);
+              const done = state.signalDecisions[key];
+              const inn = s.side === 'entrada';
+              return (
+                <View key={key} style={{ borderTopWidth: 1, borderTopColor: t.rule, paddingVertical: 12, gap: 8 }}>
+                  <View>
+                    <Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{a.name}</Text>
+                    <Text style={{ color: inn ? col.up : col.down, fontSize: 14, fontWeight: '600' }}>{`${inn ? '▲ Passou a dentro' : '▼ Passou a fora'} a ${day(s.time)}, a ${money(s.price, a.currency)}`}</Text>
+                    <Text style={{ color: t.mute, fontSize: 13 }}>{`Desde então: ${signedPct((last[4] / s.price - 1) * 100, 1)}`}</Text>
+                  </View>
+                  {a.kind === 'Índice' ? null : done ? (
+                    <Pressable onPress={() => decide(key, null)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center' }}>
+                      <Text style={{ color: t.mute, fontSize: 14 }}>
+                        {done === 'segui' ? 'Seguiste este sinal. ' : 'Ignoraste este sinal. '}
+                        <Text style={{ color: t.brand, fontWeight: '600' }}>Alterar</Text>
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <Button title="Segui e registar" onPress={() => router.push({ pathname: '/nova-operacao', params: { symbol: a.symbol, side: inn ? 'compra' : 'venda', signal: key } })} />
+                      <Button ghost title="Ignorei" onPress={() => decide(key, 'ignorei')} />
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </Card>
+
+          <Card>
+            <H3>Estado de cada ativo</H3>
+            {rows.map(({ a, inside, signals: ss }) => (
+              <Pressable
+                key={a.symbol}
+                onPress={() => router.push({ pathname: '/ativo/[symbol]', params: { symbol: a.symbol } })}
+                accessibilityRole="button"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.rule }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: t.ink, fontSize: 15 }}>{a.name}</Text>
+                  <Text style={{ color: t.mute, fontSize: 12 }}>{ss.length ? `desde ${new Date(ss.at(-1)!.time * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'sem mudanças no histórico'}</Text>
+                </View>
+                <Text style={{ color: inside == null ? t.mute : inside ? col.up : col.down, fontWeight: '600' }}>{inside == null ? 'Sem dados' : inside ? '▲ Dentro' : '▼ Fora'}</Text>
+              </Pressable>
+            ))}
+            {failed ? <Body mute>{`${failed} ${failed === 1 ? 'ativo ficou' : 'ativos ficaram'} de fora porque as cotações não abriram.`}</Body> : null}
+          </Card>
+        </>
+      )}
+      <Body mute>Os sinais usam só o preço de fecho e descrevem o passado. Abre um ativo para ver se a regra teria compensado. O Rumo não compra nem vende nada: as ordens são dadas por ti, na tua corretora.</Body>
+    </>
+  );
+}

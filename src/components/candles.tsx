@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { GestureResponderEvent, LayoutChangeEvent, Text, View } from 'react-native';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Candle } from '@/lib/market';
+import type { Signal } from '@/lib/strategy';
 import { useTheme } from '@/theme';
 
 const FONT = 'Inter, system-ui, -apple-system, Roboto, sans-serif';
@@ -28,6 +29,7 @@ export function CandleChart({
   format,
   height = 300,
   mode = 'velas',
+  signals = [],
 }: {
   candles: Candle[];
   ma1: (number | null)[];
@@ -37,6 +39,8 @@ export function CandleChart({
   format: (v: number) => string;
   height?: number;
   mode?: 'velas' | 'linha';
+  /** Pontos onde a regra mudou: seta para cima é entrada, para baixo é saída. */
+  signals?: Signal[];
 }) {
   const t = useTheme();
   const col = useCandleColors();
@@ -97,6 +101,14 @@ export function CandleChart({
     setHover(Math.max(0, Math.min(n - 1, i)));
   };
 
+  // cada sinal cai na última vela que começa até essa data (nas velas semanais, a da própria semana)
+  const marks = signals.flatMap((s) => {
+    if (!n || s.time < candles[0][0]) return [];
+    let i = n - 1;
+    while (i > 0 && candles[i][0] > s.time) i--;
+    return [{ i, side: s.side }];
+  });
+
   const h = hover ?? n - 1;
   const hc = candles[h];
   const prev = candles[h - 1];
@@ -156,6 +168,13 @@ export function CandleChart({
             )}
             <Path d={line(ma1, y)} stroke={col.ma1} strokeWidth={1.5} fill="none" />
             <Path d={line(ma2, y)} stroke={col.ma2} strokeWidth={1.5} fill="none" />
+            {marks.map(({ i, side }) => {
+              const inn = side === 'entrada';
+              const c = candles[i];
+              const tip = inn ? Math.min(priceH - 12, y(mode === 'linha' ? c[4] : c[3]) + 4) : Math.max(12, y(mode === 'linha' ? c[4] : c[2]) - 4);
+              const b = tip + (inn ? 11 : -11);
+              return <Path key={`s${i}${side}`} d={`M${x(i)},${tip}L${x(i) - 7},${b}L${x(i) + 7},${b}Z`} fill={inn ? col.up : col.down} stroke={t.bg} strokeWidth={1.5} />;
+            })}
             {/* último preço */}
             <Line x1={padL} x2={padL + iw} y1={y(candles[n - 1][4])} y2={y(candles[n - 1][4])} stroke={t.brand} strokeWidth={1} strokeDasharray="3 3" />
             <Rect x={padL + iw + 2} y={y(candles[n - 1][4]) - 9} width={padR - 4} height={18} rx={3} fill={t.brand} />

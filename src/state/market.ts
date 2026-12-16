@@ -34,3 +34,28 @@ function useJson<T>(path: string | null): Loadable<T> & { reload: () => void } {
 
 export const useMarketIndex = () => useJson<{ updatedAt: string; assets: AssetSummary[] }>('index.json');
 export const useAsset = (file: string | null) => useJson<AssetData>(file);
+
+/** Descarrega o histórico de todos os ativos da lista, para calcular os sinais. Um que falhe não bloqueia os outros. */
+export function useAllAssets(files: string[]): { data: AssetData[] | null; failed: number } {
+  const [state, setState] = useState<{ data: AssetData[] | null; failed: number }>({ data: null, failed: 0 });
+  const key = files.join('|');
+  useEffect(() => {
+    if (!key) return;
+    let alive = true;
+    const v = Math.floor(Date.now() / 600000);
+    Promise.all(
+      key.split('|').map((f) =>
+        fetch(`${base()}/market/${f}?v=${v}`)
+          .then((r) => (r.ok ? (r.json() as Promise<AssetData>) : null))
+          .catch(() => null),
+      ),
+    ).then((all) => {
+      const data = all.filter((a): a is AssetData => !!a?.candles?.length);
+      if (alive) setState({ data, failed: all.length - data.length });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [key]);
+  return state;
+}

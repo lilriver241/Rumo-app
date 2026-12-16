@@ -1,36 +1,24 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { AiChat } from '@/components/ai-chat';
 import { CandleChart, useCandleColors } from '@/components/candles';
-import { Body, Card, H3, Row } from '@/components/ui';
+import { RuleTest } from '@/components/rule-test';
+import { Body, Button, Card, Chips, H3, Row } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
 import { assetStats, describeForAI, Range, RANGES, rsi, sliceRange, sma, toWeekly } from '@/lib/market';
+import { closedCandles, ruleById, ruleState, signals } from '@/lib/strategy';
 import { useAsset } from '@/state/market';
+import { useStore } from '@/state/store';
 import { useUserContext } from '@/state/user-context';
 import { useTheme } from '@/theme';
-
-function Chips<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-      {options.map((o) => {
-        const on = o === value;
-        return (
-          <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 12, minHeight: 34, justifyContent: 'center', borderRadius: 17, backgroundColor: on ? t.brand : 'transparent', borderWidth: 1, borderColor: on ? t.brand : t.rule }}>
-            <Text style={{ color: on ? t.bg : t.ink, fontWeight: '600', fontSize: 13 }}>{o}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 const QUICK = ['Serve para o dinheiro da entrada da casa?', 'Quanto poderia perder num ano mau?', 'Há alternativa mais diversificada ou barata?'];
 
 
 export default function Ativo() {
   const t = useTheme();
+  const { state } = useStore();
   const col = useCandleColors();
   const { symbol, file } = useLocalSearchParams<{ symbol: string; file?: string }>();
   const fileName = file ?? `${String(symbol).replace(/[^A-Za-z0-9.-]/g, '_')}.json`;
@@ -52,6 +40,12 @@ export default function Ativo() {
     const off = src.length - visible.length;
     return { candles: visible, ma1: m1.slice(off), ma2: m2.slice(off), rsi: r.slice(off), labels: (weekly ? ['MM10s', 'MM40s'] : ['MM50', 'MM200']) as [string, string] };
   }, [data, range]);
+
+  const closed = useMemo(() => (data ? closedCandles(data.candles, data.updatedAt, data.symbol, data.kind) : []), [data]);
+  const marks = useMemo(() => signals(closed, state.rule), [closed, state.rule]);
+  const rule = ruleById(state.rule);
+  const inside = ruleState(closed, state.rule).at(-1);
+  const ruleText = `Regra de acompanhamento "${rule.label}" (${rule.about}) Estado no último fecho: ${inside == null ? 'sem histórico suficiente' : inside ? 'dentro' : 'fora'}.`;
 
   const stats = useMemo(() => (data ? assetStats(data.candles) : null), [data]);
   const fmt = (v: number) => money(v, data?.currency ?? 'EUR');
@@ -85,12 +79,15 @@ export default function Ativo() {
 
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Chips options={RANGES} value={range} onChange={setRange} />
-                <Chips options={['velas', 'linha'] as const} value={mode} onChange={setMode} />
+                <Chips options={RANGES.map((r) => ({ value: r, label: r }))} value={range} onChange={setRange} />
+                <Chips options={[{ value: 'velas', label: 'Velas' }, { value: 'linha', label: 'Linha' }] as const} value={mode} onChange={setMode} />
               </View>
-              <CandleChart candles={view.candles} ma1={view.ma1} ma2={view.ma2} rsi={view.rsi} maLabels={view.labels} format={fmt} mode={mode} />
-              <Body mute>Toca e arrasta no gráfico para ver cada dia. Linhas amarela e azul: médias móveis.</Body>
+              <CandleChart candles={view.candles} ma1={view.ma1} ma2={view.ma2} rsi={view.rsi} maLabels={view.labels} format={fmt} mode={mode} signals={marks} />
+              <Body mute>{`Toca e arrasta para ver cada dia. ▲ a regra "${rule.label}" passou a dentro, ▼ passou a fora. Linhas amarela e azul: médias móveis.`}</Body>
+              {data.kind !== 'Índice' ? <Button ghost title="Registar operação neste ativo" onPress={() => router.push({ pathname: '/nova-operacao', params: { symbol: data.symbol } })} /> : null}
             </Card>
+
+            <RuleTest candles={closed} />
 
             <Card>
               <H3>Em números</H3>
@@ -111,7 +108,7 @@ export default function Ativo() {
               quick={QUICK}
               placeholder="Pergunta o que quiseres sobre este ativo"
               intro="Liga a IA com a tua chave da Anthropic para teres uma análise deste ativo, com notícias recentes e ligada às tuas metas."
-              firstMessage={(q) => `Dados do ativo (fecho diário):\n${describeForAI(data, data.candles)}\n\nContexto da pessoa:\n${userContext()}\n\nPedido: ${q}`}
+              firstMessage={(q) => `Dados do ativo (fecho diário):\n${describeForAI(data, data.candles)}\n${ruleText}\n\nContexto da pessoa:\n${userContext()}\n\nPedido: ${q}`}
             />
           </>
         ) : null}
