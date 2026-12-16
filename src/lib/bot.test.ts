@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Bot, runBot, sinceCreated } from './bot';
+import { Bot, compareStrategies, runBot, sinceCreated, starterBots, STRATEGIES, yearsBefore } from './bot';
 import { AssetData, Candle } from './market';
 
 const DAY = 86400;
@@ -75,5 +75,22 @@ describe('bot', () => {
   });
   it('assinala ativos sem dados', () => {
     expect(runBot(bot({ symbols: ['A', 'Z'] }), [asset(up)], []).missing).toEqual(['Z']);
+  });
+  it('comprar e manter dá o mesmo que o termo de comparação', () => {
+    const r = runBot(bot({ strategy: 'manter', costs: { commission: 1, commissionPct: 0, fxPct: 0, spreadPct: 0.1 } }), [asset(peak)], []);
+    expect(r.trades).toHaveLength(1);
+    for (const p of r.points) expect(p.value).toBeCloseTo(p.hold, 6);
+  });
+  it('compara todas as estratégias, da melhor para a pior', () => {
+    const c = compareStrategies(['A'], 1000, free, [asset(up, 1500)], [], iso(1499));
+    expect(c).toHaveLength(STRATEGIES.length);
+    for (let i = 1; i < c.length; i++) expect(c[i - 1].long!).toBeGreaterThanOrEqual(c[i].long!);
+    expect(c.find((x) => x.strategy === 'manter')!.long!).toBeGreaterThan(c.find((x) => x.strategy === 'mensal')!.long!);
+  });
+  it('bots iniciais válidos e com identificadores diferentes', () => {
+    const s = starterBots([], free, '2026-12-16', 100);
+    expect(new Set(s.map((b) => b.id)).size).toBe(3);
+    expect(s[2].symbols).toEqual(['VWCE.DE']);
+    expect(yearsBefore('2028-02-29', 1)).toBe('2027-02-28');
   });
 });

@@ -1,13 +1,10 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { SearchField } from '@/components/asset-picker';
-import { Badge } from '@/components/asset-row';
+import { ScrollView, Text, TextInput } from 'react-native';
+import { AssetChecklist } from '@/components/asset-checklist';
 import { Body, Button, Card, Chips, Fields, H3, NumberField } from '@/components/ui';
-import { Bot, STRATEGIES, Strategy, strategyOf } from '@/lib/bot';
+import { Bot, STRATEGIES, Strategy, strategyOf, yearsBefore } from '@/lib/bot';
 import { todayIso } from '@/lib/input';
-import { searchAssets } from '@/lib/market';
-import { useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
 import { noOutline, useTheme } from '@/theme';
 
@@ -21,25 +18,15 @@ const MAX = 10;
 export default function NovoBot() {
   const t = useTheme();
   const { state, update } = useStore();
-  const { data: index } = useMarketIndex();
-  const [strategy, setStrategy] = useState<Strategy>('mensal');
-  const [symbols, setSymbols] = useState<string[]>(['VWCE.DE']);
-  const [q, setQ] = useState('');
+  const params = useLocalSearchParams<{ strategy?: string; symbols?: string }>();
+  const [strategy, setStrategy] = useState<Strategy>(STRATEGIES.find((s) => s.id === params.strategy)?.id ?? 'mensal');
+  const [symbols, setSymbols] = useState<string[]>(params.symbols ? params.symbols.split(',').slice(0, MAX) : ['VWCE.DE']);
   const [capital, setCapital] = useState(5000);
   const [years, setYears] = useState<(typeof STARTS)[number]['value']>('1');
   const [maxLoss, setMaxLoss] = useState(20);
   const [stop, setStop] = useState(0);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
-
-  const tradable = (index?.assets ?? []).filter((a) => a.kind !== 'Índice');
-  const list = q.trim() ? searchAssets(tradable, q).slice(0, 6) : tradable.filter((a) => state.favorites.includes(a.symbol) || symbols.includes(a.symbol));
-  const toggle = (s: string) => {
-    setError('');
-    if (symbols.includes(s)) return setSymbols(symbols.filter((x) => x !== s));
-    if (symbols.length >= MAX) return setError(`No máximo ${MAX} ativos por bot.`);
-    setSymbols([...symbols, s]);
-  };
 
   const create = () => {
     if (!symbols.length) return setError('Escolhe pelo menos um ativo.');
@@ -51,7 +38,7 @@ export default function NovoBot() {
       strategy,
       symbols,
       capital,
-      start: `${Number(today.slice(0, 4)) - Number(years)}${today.slice(4).replace('-02-29', '-02-28')}`,
+      start: yearsBefore(today, Number(years)),
       created: today,
       maxLossPct: maxLoss,
       stopPct: stop,
@@ -73,22 +60,7 @@ export default function NovoBot() {
       <Card>
         <H3>{`Ativos (${symbols.length})`}</H3>
         <Body mute>O dinheiro é dividido em partes iguais.</Body>
-        <SearchField value={q} onChange={setQ} />
-        <View>
-          {list.map((a) => {
-            const on = symbols.includes(a.symbol);
-            return (
-              <Pressable key={a.symbol} onPress={() => toggle(a.symbol)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={a.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54 }}>
-                <Badge symbol={a.symbol} size={36} />
-                <Text style={{ flex: 1, color: t.ink, fontSize: 16, fontWeight: '600' }}>{a.name}</Text>
-                <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? t.ink : t.mute, backgroundColor: on ? t.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                  {on ? <Text style={{ color: t.bg, fontSize: 14, fontWeight: '700' }}>✓</Text> : null}
-                </View>
-              </Pressable>
-            );
-          })}
-          {q.trim() && !list.length ? <Body mute>Nenhum ativo com esse nome.</Body> : null}
-        </View>
+        <AssetChecklist value={symbols} onChange={(v) => { setError(''); setSymbols(v); }} max={MAX} />
       </Card>
 
       <Card>

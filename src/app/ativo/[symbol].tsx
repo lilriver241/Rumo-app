@@ -124,7 +124,7 @@ export default function Ativo() {
               {mode === 'linha' ? (
                 <PriceLine values={line} onScrub={setScrub} height={240} label={`Preço de ${data.name}, ${signedPct(change)} no período`} />
               ) : mode === 'tv' ? (
-                <TradingView symbol={data.symbol} />
+                <TradingView symbol={data.symbol} height={520} />
               ) : (
                 <CandleChart candles={view.candles} ma1={view.ma1} ma2={view.ma2} rsi={view.rsi} maLabels={view.labels} format={fmt} signals={marks} />
               )}
@@ -133,6 +133,8 @@ export default function Ativo() {
               {mode === 'velas' ? <Body mute>{`▲ a regra "${rule.label}" passou a dentro, ▼ passou a fora. Linhas amarela e azul: médias móveis.`}</Body> : null}
               <Body mute>{quote && quote.price === now ? `● Ao vivo, ${quote.source}, ${new Date(quote.time).toLocaleTimeString('pt-PT')}. O gráfico de velas usa fechos diários.` : priceLabel(data)}</Body>
             </View>
+
+            {mode === 'tv' ? null : <Button ghost title="Ver no TradingView" onPress={() => router.push({ pathname: '/tradingview', params: { symbol: data.symbol } })} />}
 
             {held ? (
               <Card>

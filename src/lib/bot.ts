@@ -7,8 +7,9 @@ import { daySec, eurRate, Serie, valueAt } from './portfolio';
 import { closedCandles, RuleId, RULES, ruleState } from './strategy';
 import { DIVIDEND_TAX } from './tax';
 
-export type Strategy = RuleId | 'mensal';
+export type Strategy = RuleId | 'mensal' | 'manter';
 export const STRATEGIES: { id: Strategy; label: string; about: string }[] = [
+  { id: 'manter', label: 'Comprar e manter', about: 'Investe tudo no primeiro dia, em partes iguais, e não mexe mais.' },
   { id: 'mensal', label: 'Investir todos os meses', about: 'Divide o dinheiro em 12 partes e compra uma por mês, sem tentar adivinhar. Não vende.' },
   ...RULES.map((r) => ({ id: r.id as Strategy, label: r.label, about: r.about })),
 ];
@@ -90,7 +91,7 @@ export function runBot(bot: Bot, all: AssetData[], fx: Serie): BotRun {
       {
         a,
         candles,
-        state: bot.strategy === 'mensal' ? null : ruleState(candles, bot.strategy),
+        state: bot.strategy === 'mensal' || bot.strategy === 'manter' ? null : ruleState(candles, bot.strategy),
         at: new Map(candles.map((c, i) => [dayOf(c[0]), i])),
         closes: candles.map((c) => [c[0], c[4]] as [number, number]),
         divs: new Map((a.dividends ?? []).map(([t, v]) => [dayOf(t), v])),
@@ -122,6 +123,7 @@ export function runBot(bot: Bot, all: AssetData[], fx: Serie): BotRun {
   const decide = (x: (typeof assets)[number], i: number, d: number): { side: 'compra' | 'venda'; reason: string } | null => {
     if (halted) return x.qty ? { side: 'venda', reason: `Perda máxima de ${bot.maxLossPct}% atingida` } : null;
     if (x.qty && bot.stopPct > 0 && i >= 0 && x.candles[i][4] <= x.entry * (1 - bot.stopPct / 100)) return { side: 'venda', reason: `Caiu ${bot.stopPct}% desde a compra` };
+    if (bot.strategy === 'manter') return !x.monthsDone && !x.blocked ? { side: 'compra', reason: 'Compra inicial' } : null;
     if (bot.strategy === 'mensal') return x.monthsDone < MONTHS && x.lastMonth !== month(d) && !x.blocked ? { side: 'compra', reason: `Compra mensal ${x.monthsDone + 1} de ${MONTHS}` } : null;
     const inside = i >= 0 ? x.state![i] : null;
     if (inside === false) x.blocked = false;
@@ -218,4 +220,37 @@ export function describeBot(bot: Bot, run: BotRun): string {
   const p = run.points[run.points.length - 1];
   const pc = (v: number) => `${((v / bot.capital - 1) * 100).toFixed(1)}%`;
   return `Bot "${bot.name}" (simulado): estratégia ${strategyOf(bot.strategy).label}, ativos ${bot.symbols.join(', ')}, desde ${bot.start} (criado a ${bot.created}; antes disso é teste do passado). ${p ? `Resultado ${pc(p.value)}, comprar e manter ${pc(p.hold)}, maior queda ${run.worstPct.toFixed(1)}%, ${run.trades.length} operações.` : 'Ainda sem sessões.'}${run.stopped ? ` ${run.stopped}` : ''}`;
+}
+
+/** O mesmo dia, há `years` anos. */
+export const yearsBefore = (today: string, years: number) => `${Number(today.slice(0, 4)) - years}${today.slice(4).replace('-02-29', '-02-28')}`;
+
+export interface Comparison {
+  strategy: Strategy;
+  /** Resultado (%) em 3 anos e no último ano. Null se não houver sessões. */
+  long: number | null;
+  short: number | null;
+  worst: number;
+  trades: number;
+}
+
+/** Corre todas as estratégias com os mesmos ativos, dinheiro e custos, da que mais rendeu em 3 anos para a que menos rendeu. */
+export function compareStrategies(symbols: string[], capital: number, costs: OrderCosts, assets: AssetData[], fx: Serie, today: string): Comparison[] {
+  const run = (strategy: Strategy, years: number) => runBot({ id: '', name: '', strategy, symbols, capital, start: yearsBefore(today, years), created: today, maxLossPct: 0, stopPct: 0, costs, endedOn: null }, assets, fx);
+  const result = (r: BotRun) => (r.points.length ? (r.points[r.points.length - 1].value / capital - 1) * 100 : null);
+  return STRATEGIES.map(({ id }) => {
+    const long = run(id, 3);
+    return { strategy: id, long: result(long), short: result(run(id, 1)), worst: long.worstPct, trades: long.trades.length };
+  }).sort((a, b) => (b.long ?? -Infinity) - (a.long ?? -Infinity));
+}
+
+/** Três bots a concorrer desde hoje: as duas formas simples de investir no mundo inteiro e uma regra nos favoritos. */
+export function starterBots(favorites: string[], costs: OrderCosts, today: string, stamp: number): Bot[] {
+  const base = { capital: 5000, start: today, created: today, stopPct: 0, costs, endedOn: null };
+  const picks = favorites.length ? favorites.slice(0, 10) : ['VWCE.DE'];
+  return [
+    { ...base, id: `${stamp}`, name: 'ETF mundial, tudo de uma vez', strategy: 'manter', symbols: ['VWCE.DE'], maxLossPct: 0 },
+    { ...base, id: `${stamp + 1}`, name: 'ETF mundial, todos os meses', strategy: 'mensal', symbols: ['VWCE.DE'], maxLossPct: 0 },
+    { ...base, id: `${stamp + 2}`, name: 'Favoritos com regra', strategy: 'mm200', symbols: picks, maxLossPct: 25 },
+  ];
 }

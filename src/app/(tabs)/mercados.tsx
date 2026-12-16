@@ -64,6 +64,7 @@ export default function Mercados() {
         </Card>
       ) : null}
       {!data && !error ? <ActivityIndicator color={t.ink} /> : null}
+      {!q.trim() ? <Button ghost title="Abrir gráficos do TradingView" onPress={() => router.push('/tradingview')} /> : null}
       {data && kind === 'tudo' && !q.trim() ? (
         <Card>
           <H3>Maiores variações na última sessão</H3>

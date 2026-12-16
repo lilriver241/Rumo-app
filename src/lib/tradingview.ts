@@ -12,4 +12,10 @@ export function tvSymbol(symbol: string): string {
   return `${NYSE.includes(symbol) ? 'NYSE' : 'NASDAQ'}:${symbol.replace('-', '.')}`;
 }
 
+/** Endereço do gráfico avançado para pôr numa iframe. */
+export function tvEmbed(symbol: string, dark: boolean): string {
+  const options = { autosize: true, symbol: tvSymbol(symbol), interval: 'D', timezone: 'Europe/Lisbon', theme: dark ? 'dark' : 'light', style: '1', allow_symbol_change: true, withdateranges: true, hide_side_toolbar: true, studies: ['STD;SMA', 'STD;RSI'], width: '100%', height: '100%' };
+  return `https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=pt#${encodeURIComponent(JSON.stringify(options))}`;
+}
+
 export const tvPage = (symbol: string) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbol(symbol))}`;
