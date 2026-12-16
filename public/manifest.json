@@ -1,13 +1,13 @@
 {
   "name": "Rumo",
   "short_name": "Rumo",
-  "description": "Finanças pessoais: orçamento, crédito habitação, metas e poupança.",
+  "description": "Acompanhar investimentos, simular compras e testar regras com preços reais.",
   "lang": "pt-PT",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#0b5d63",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },

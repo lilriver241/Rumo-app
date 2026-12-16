@@ -4,12 +4,6 @@ const nf = (d: number) =>
 export const eur = (v: number, decimals = 0) => `${nf(decimals).format(v)} €`;
 export const pct = (v: number, decimals = 1) => `${nf(decimals).format(v)}%`;
 
-export function monthYearFromNow(months: number): string {
-  const d = new Date();
-  d.setMonth(d.getMonth() + months);
-  return d.toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
-}
-
 /** Preço na moeda do ativo (EUR, USD…), com casas decimais adequadas ao valor. */
 export function money(v: number, currency: string): string {
   const d = Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : 4;

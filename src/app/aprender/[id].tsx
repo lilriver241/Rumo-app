@@ -28,7 +28,7 @@ export default function Artigo() {
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 720, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 6 }}>
           <Text style={{ color: t.mute, fontSize: 13 }}>{`${a.category} · ${a.minutes} min de leitura · atualizado em ${a.updated}`}</Text>
-          <Text style={{ color: t.ink, fontSize: 30, lineHeight: 36, fontFamily: 'Georgia' }} accessibilityRole="header">
+          <Text style={{ color: t.ink, fontSize: 30, lineHeight: 36, fontWeight: '700' }} accessibilityRole="header">
             {a.title}
           </Text>
           <Text style={{ color: t.mute, fontSize: 17, lineHeight: 24 }}>{a.summary}</Text>
@@ -43,14 +43,14 @@ export default function Artigo() {
           title="Dúvidas? Pergunta à IA"
           quick={a.questions}
           placeholder="Pergunta sobre este tema"
-          intro="Liga a IA com a tua chave da Anthropic para fazeres perguntas sobre este tema, com as tuas metas em conta."
+          intro="Liga a IA com a tua chave da Anthropic para fazeres perguntas sobre este tema, com a tua carteira em conta."
           firstMessage={(q) => `A pessoa está a ler este artigo da app:\n"${a.title}"\n${a.body}\n\nContexto da pessoa:\n${userContext()}\n\nPergunta: ${q}\n\nResponde à pergunta (não analises um ativo), com os números da pessoa quando ajudar.`}
         />
         {next ? (
           <Card>
             <Text style={{ color: t.mute, fontSize: 13 }}>A seguir</Text>
             <Pressable onPress={() => router.replace({ pathname: '/aprender/[id]', params: { id: next.id } })} accessibilityRole="button">
-              <Text style={{ color: t.ink, fontSize: 18, fontFamily: 'Georgia' }}>{next.title}</Text>
+              <Text style={{ color: t.ink, fontSize: 18, fontWeight: '700' }}>{next.title}</Text>
               <Text style={{ color: t.brand, fontWeight: '600', marginTop: 6 }}>Ler ›</Text>
             </Pressable>
           </Card>

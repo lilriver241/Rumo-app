@@ -9,7 +9,7 @@ import { quantityText, ticketNumber, ticketText, ticketTotal } from '@/lib/ticke
 import { shareText } from '@/state/backup-file';
 import { useFx, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
-import { serif, useTheme } from '@/theme';
+import { display, useTheme } from '@/theme';
 
 /** Linha picotada com os recortes de lado, como num talão. */
 function Perforation() {
@@ -27,7 +27,8 @@ function Perforation() {
 export default function Ticket() {
   const t = useTheme();
   const col = useCandleColors();
-  const { state } = useStore();
+  const { state, update } = useStore();
+  const [ask, setAsk] = useState(false);
   const { id, novo } = useLocalSearchParams<{ id: string; novo?: string }>();
   const { data: index } = useMarketIndex();
   const { data: fxData } = useFx();
@@ -38,7 +39,7 @@ export default function Ticket() {
     return (
       <View style={{ padding: 20, gap: 12 }}>
         <Body>Este ticket já não existe. A operação pode ter sido apagada.</Body>
-        <Button title="Ir para a carteira" onPress={() => router.replace({ pathname: '/poupar', params: { vista: 'carteira' } })} />
+        <Button title="Ir para a carteira" onPress={() => router.dismissTo('/')} />
       </View>
     );
 
@@ -50,6 +51,15 @@ export default function Ticket() {
   const now = index?.assets.find((a) => a.symbol === o.symbol)?.last;
   const move = now == null ? null : (now / o.price - 1) * 100;
   const held = positions(state.operations.filter((x) => x.mode === o.mode)).list.find((p) => p.symbol === o.symbol)?.quantity ?? 0;
+
+  const remove = () => {
+    if (!ask) return setAsk(true);
+    setAsk(false);
+    const rest = state.operations.filter((x) => x.id !== o.id);
+    if (positions(rest.filter((x) => x.mode === o.mode)).error) return setMsg('Não dá para apagar esta compra: há uma venda que depende dela. Apaga primeiro a venda.');
+    update({ operations: rest });
+    router.dismissTo({ pathname: '/', params: { conta: o.mode } });
+  };
 
   const share = async () => {
     const r = await shareText(ticketText(o, totalEur));
@@ -66,7 +76,7 @@ export default function Ticket() {
         </View>
         <View style={{ padding: 20, gap: 6 }}>
           <Text style={{ color: t.mute, fontSize: 14 }}>{buy ? 'Compra' : 'Venda'}</Text>
-          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: serif, fontSize: 26, lineHeight: 30 }}>{o.name}</Text>
+          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: display, fontWeight: '700', fontSize: 26, lineHeight: 30 }}>{o.name}</Text>
           <Text style={{ color: t.mute, fontSize: 13 }}>{`${o.symbol} · ${o.date.split('-').reverse().join('/')}`}</Text>
         </View>
         <View style={{ paddingHorizontal: 10, overflow: 'hidden' }}>
@@ -106,7 +116,8 @@ export default function Ticket() {
       <Button title="Partilhar ticket" onPress={share} />
       {msg ? <Body mute>{msg}</Body> : null}
       {held > 0 ? <Button ghost title={sim ? 'Simular venda' : 'Registar venda'} onPress={() => (sim ? router.push({ pathname: '/simular', params: { symbol: o.symbol, side: 'venda' } }) : router.push({ pathname: '/nova-operacao', params: { symbol: o.symbol, side: 'venda', mode: o.mode } }))} /> : null}
-      <Button ghost title="Ver carteira" onPress={() => router.navigate({ pathname: '/poupar', params: { vista: 'carteira', conta: o.mode } })} />
+      <Button ghost title="Ver carteira" onPress={() => router.dismissTo({ pathname: '/', params: { conta: o.mode } })} />
+      <Button ghost title={ask ? 'Confirmar: apagar esta operação' : 'Apagar operação'} onPress={remove} />
     </ScrollView>
   );
 }

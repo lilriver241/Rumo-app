@@ -225,3 +225,19 @@ export function history(all: Operation[], closes: Record<string, Serie>, benchma
 export function simBalance(start: number, all: Operation[], fx: Serie): number {
   return all.reduce((b, o) => b - ((o.side === 'compra' ? 1 : -1) * o.quantity * o.price + o.fees) * (eurRate(o.currency, daySec(o.date), fx) ?? 0), start);
 }
+
+export interface PeriodGain {
+  gain: number;
+  /** Face ao que lá estava no início do período mais o que entrou entretanto. Null se não houver base. */
+  pct: number | null;
+}
+
+/** Ganho entre o primeiro e o último ponto, sem contar o dinheiro que entrou ou saiu. `idle`: dinheiro parado na conta no início. */
+export function periodGain(points: HistoryPoint[], idle = 0): PeriodGain {
+  const a = points[0];
+  const b = points[points.length - 1];
+  if (!a || !b) return { gain: 0, pct: null };
+  const gain = b.value - b.invested - (a.value - a.invested);
+  const base = idle > 0 ? idle + a.value : a.value + Math.max(0, b.invested - a.invested);
+  return { gain, pct: base > 0 ? (gain / base) * 100 : null };
+}

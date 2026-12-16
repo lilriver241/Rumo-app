@@ -23,10 +23,18 @@ const validOperation = (o: unknown): o is Operation =>
 /** Cada lista tem de trazer só elementos completos: um ficheiro estragado não pode partir a app. */
 const LISTS: Partial<Record<keyof AppState, (v: unknown) => boolean>> = {
   operations: validOperation,
-  transactions: (v) => isObj(v) && iso(v.date) && str(v.description) && num(v.amount),
-  goals: (v) => isObj(v) && str(v.id) && str(v.name) && num(v.target) && num(v.saved) && num(v.monthly),
-  products: (v) => isObj(v) && str(v.id) && str(v.name) && num(v.grossReturnPct) && num(v.annualCostPct),
+  favorites: str,
 };
+
+/** Numa cópia ou versão antiga, começa na conta que tem registos reais. */
+const accountFor = (ops: unknown): AppState['account'] => (Array.isArray(ops) && ops.some((o) => isObj(o) && o.mode === 'real') ? 'real' : 'simulada');
+
+/** Da versão com finanças pessoais só passa o que é de investimento. O resto fica intacto onde estava. */
+export function migrateV1(old: unknown, model: AppState): AppState {
+  const parsed = parseBackup(JSON.stringify({ app: 'rumo', version: 1, createdAt: new Date(0).toISOString(), data: isObj(old) ? old : {} }), model);
+  if (!parsed.ok) return model;
+  return { ...parsed.state, lastBackup: isObj(old) && str(old.lastBackup) ? (old.lastBackup as string) : null };
+}
 
 function matches(value: unknown, model: unknown): boolean {
   if (typeof model === 'number') return num(value);
@@ -46,6 +54,7 @@ export function parseBackup(text: string, model: AppState): ParsedBackup {
   if (!isObj(raw) || raw.app !== 'rumo' || !isObj(raw.data) || !str(raw.createdAt) || Number.isNaN(Date.parse(raw.createdAt as string))) return { ok: false, error: 'Este ficheiro não é uma cópia do Rumo.' };
   if (!num(raw.version) || (raw.version as number) > VERSION) return { ok: false, error: 'Esta cópia foi feita numa versão mais recente do Rumo. Atualiza a app e tenta outra vez.' };
   const out: Record<string, unknown> = { ...model };
+  if (!('account' in raw.data)) out.account = accountFor(raw.data.operations);
   for (const [k, m] of Object.entries(model) as [keyof AppState, unknown][]) {
     if (k === 'lastBackup' || !(k in raw.data)) continue;
     const v = raw.data[k];

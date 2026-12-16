@@ -16,9 +16,9 @@ export type AssetSummary = {
 
 export type AssetData = { symbol: string; name: string; kind: string; currency: string; exchange?: string; candles: Candle[]; updatedAt: string; /** Dividendos por unidade, na data em que o preço os desconta. */ dividends?: [time: number, amount: number][]; /** A última vela já é de uma sessão terminada. */ lastClosed?: boolean };
 
-export const RANGES = ['1M', '3M', '6M', '1A', '5A'] as const;
+export const RANGES = ['1S', '1M', '6M', '1A', '5A'] as const;
 export type Range = (typeof RANGES)[number];
-const RANGE_DAYS: Record<Range, number> = { '1M': 31, '3M': 92, '6M': 183, '1A': 366, '5A': 1830 };
+const RANGE_DAYS: Record<Range, number> = { '1S': 7, '1M': 31, '6M': 183, '1A': 366, '5A': 1830 };
 
 export function sliceRange(candles: Candle[], range: Range): Candle[] {
   if (!candles.length) return [];
@@ -187,4 +187,18 @@ export function describeForAI(asset: Pick<AssetData, 'symbol' | 'name' | 'kind' 
     `Fechos semanais do último ano: ${weekly.join('; ')}.`,
     `Fechos mensais aproximados dos últimos 5 anos: ${monthly.join('; ')}.`,
   ].join('\n');
+}
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Pesquisa sem acentos: primeiro os que começam pelo texto, depois os que o contêm. */
+export function searchAssets<T extends Pick<AssetSummary, 'symbol' | 'name'>>(list: T[], query: string): T[] {
+  const q = plain(query.trim());
+  if (!q) return list;
+  const rank = (a: T) => {
+    const n = plain(a.name);
+    const s = plain(a.symbol).replace('^', '');
+    return n.startsWith(q) || s.startsWith(q) ? 0 : n.split(/[\s(]+/).some((w) => w.startsWith(q)) ? 1 : n.includes(q) || s.includes(q) ? 2 : 3;
+  };
+  return list.map((a) => ({ a, r: rank(a) })).filter((x) => x.r < 3).sort((x, y) => x.r - y.r).map((x) => x.a);
 }

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { Body, Card, H3 } from '@/components/ui';
+import { Body, Card, Chips, H3, Screen } from '@/components/ui';
 import { ARTICLES, Article, CATEGORIES, PODCASTS, spotifySearch } from '@/lib/learn';
 import { useTheme } from '@/theme';
 
@@ -22,32 +22,23 @@ function ArticleRow({ a, first }: { a: Article; first: boolean }) {
   );
 }
 
-export function Aprender() {
+export default function Aprender() {
   const t = useTheme();
   const [cat, setCat] = useState<Article['category'] | 'Tudo'>('Tudo');
   const list = cat === 'Tudo' ? ARTICLES : ARTICLES.filter((a) => a.category === cat);
   const featured = ARTICLES[0];
   return (
-    <>
+    <Screen title="Aprender">
       <Pressable onPress={() => router.push({ pathname: '/aprender/[id]', params: { id: featured.id } })} accessibilityRole="button">
         <Card hero>
           <Text style={{ color: '#ffffffcc', fontSize: 13 }}>Começa por aqui</Text>
-          <Text style={{ color: '#fff', fontSize: 22, fontFamily: 'Georgia' }}>{featured.title}</Text>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>{featured.title}</Text>
           <Text style={{ color: '#ffffffdd', fontSize: 15, lineHeight: 21 }}>{featured.summary}</Text>
           <Text style={{ color: '#fff', fontWeight: '600' }}>Ler ›</Text>
         </Card>
       </Pressable>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {(['Tudo', ...CATEGORIES] as const).map((c) => {
-          const on = c === cat;
-          return (
-            <Pressable key={c} onPress={() => setCat(c)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 12, minHeight: 34, justifyContent: 'center', borderRadius: 17, backgroundColor: on ? t.brand : 'transparent', borderWidth: 1, borderColor: on ? t.brand : t.rule }}>
-              <Text style={{ color: on ? t.bg : t.ink, fontWeight: '600', fontSize: 13 }}>{c}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Chips options={(['Tudo', ...CATEGORIES] as const).map((c) => ({ value: c, label: c }))} value={cat} onChange={setCat} />
 
       <Card>
         <H3>Artigos</H3>
@@ -81,6 +72,6 @@ export function Aprender() {
           ))}
         </View>
       </Card>
-    </>
+    </Screen>
   );
 }

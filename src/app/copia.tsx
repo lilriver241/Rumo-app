@@ -49,8 +49,8 @@ export default function Copia() {
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
       <Card>
         <H3>Guardar</H3>
-        <Body>Cria um ficheiro com a carteira, os sinais, os gastos, as metas e a simulação da casa.</Body>
-        <Body mute>O ficheiro tem os teus números e não está protegido por palavra-passe. Guarda-o num sítio só teu. A chave da IA não vai incluída.</Body>
+        <Body>Cria um ficheiro com as tuas operações, os favoritos, os sinais e os custos da corretora.</Body>
+        <Body mute>O ficheiro tem os teus investimentos e não está protegido por palavra-passe. Guarda-o num sítio só teu. A chave da IA não vai incluída.</Body>
         <Row left="Última cópia" right={state.lastBackup ? when(state.lastBackup) : 'nenhuma'} />
         <Button title="Guardar cópia" onPress={save} />
       </Card>
@@ -63,7 +63,6 @@ export default function Copia() {
             <Row left="Cópia de" right={when(found.createdAt)} />
             <Row left="Operações reais" right={`${found.state.operations.filter((o) => o.mode === 'real').length}`} />
             <Row left="Operações simuladas" right={`${found.state.operations.filter((o) => o.mode === 'simulada').length}`} />
-            <Row left="Movimentos do orçamento" right={`${found.state.transactions.length}`} />
             <Text style={{ color: t.warn, fontSize: 14 }}>{`Vai substituir tudo o que tens agora neste dispositivo, incluindo ${state.operations.length} ${state.operations.length === 1 ? 'operação' : 'operações'}.`}</Text>
             <Button
               title="Substituir pelos dados da cópia"

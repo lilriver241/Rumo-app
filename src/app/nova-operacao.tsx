@@ -2,8 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Body, Button, Chips, Segmented } from '@/components/ui';
-import { parseAmount, parseDate, todayIso } from '@/lib/budget';
+import { AssetPicker } from '@/components/asset-picker';
+import { Body, Button, Segmented } from '@/components/ui';
+import { parseAmount, parseDate, todayIso } from '@/lib/input';
 import { cash, money } from '@/lib/format';
 import { daySec, eurRate, newOperationId, Operation, OperationMode, positions, simBalance } from '@/lib/portfolio';
 import { useAsset, useFx, useMarketIndex } from '@/state/market';
@@ -99,10 +100,7 @@ export default function NovaOperacao() {
           <Segmented<Operation['side']> value={side} onChange={setSide} options={[{ value: 'compra', label: 'Compra' }, { value: 'venda', label: 'Venda' }]} />
           <Segmented<OperationMode> value={mode} onChange={setMode} options={[{ value: 'real', label: 'Real' }, { value: 'simulada', label: 'Simulada' }]} />
         </View>
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: t.ink, fontSize: 14, fontWeight: '500' }}>Ativo</Text>
-          {index ? <Chips options={index.assets.filter((a) => a.kind !== 'Índice').map((a) => ({ value: a.symbol, label: a.name }))} value={symbol} onChange={setSymbol} /> : <Body mute>À espera das cotações…</Body>}
-        </View>
+        {index ? <AssetPicker assets={index.assets.filter((a) => a.kind !== 'Índice')} value={symbol} onChange={setSymbol} first={state.favorites} /> : <Body mute>À espera das cotações…</Body>}
         <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
           <Field label="Quantidade" value={qty} onChange={setQty} placeholder="ex.: 2,5" />
           <Field label={`Preço por unidade${asset ? ` (${asset.currency})` : ''}`} value={price} onChange={setPrice} placeholder={asset ? `último: ${String(asset.last).replace('.', ',')}` : 'ex.: 120,40'} />

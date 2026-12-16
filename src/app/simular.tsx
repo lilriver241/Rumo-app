@@ -1,16 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import { AssetPicker } from '@/components/asset-picker';
 import { useCandleColors } from '@/components/candles';
 import { Body, Button, Card, Chips, Disclosure, Fields, H3, NumberField, Row, Segmented, Toggle } from '@/components/ui';
-import { parseAmount, todayIso } from '@/lib/budget';
+import { parseAmount, todayIso } from '@/lib/input';
 import { cash, money, pct, signedPct } from '@/lib/format';
 import { OrderCosts, pastScenarios, simulateOrder } from '@/lib/order';
 import { daySec, eurRate, newOperationId, Operation, positions, simBalance } from '@/lib/portfolio';
 import { quantityText } from '@/lib/ticket';
 import { useAsset, useFx, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
-import { noOutline, serif, useTheme } from '@/theme';
+import { display, noOutline, useTheme } from '@/theme';
 
 const HORIZONS = [
   { value: '30', label: '1 mês' },
@@ -27,7 +28,7 @@ export default function Simular() {
   const { data: index, error: indexError, reload } = useMarketIndex();
   const { data: fxData, error: fxError } = useFx();
   const fx = fxData?.usdPerEur ?? [];
-  const [symbol, setSymbol] = useState(params.symbol ?? 'VWCE.DE');
+  const [symbol, setSymbol] = useState<string | null>(params.symbol ?? null);
   const [side, setSide] = useState<Operation['side']>(params.side === 'venda' ? 'venda' : 'compra');
   const [by, setBy] = useState<'valor' | 'quantidade'>('valor');
   const [text, setText] = useState('500');
@@ -51,12 +52,18 @@ export default function Simular() {
   const value = order && asset && rate ? order.quantity * asset.last * rate : 0;
 
   let problem = '';
-  if (asset && rate == null) problem = fxError ? 'Sem câmbio para esta moeda neste momento.' : 'A carregar o câmbio…';
+  if (!asset) problem = 'Escolhe o ativo.';
+  else if (rate == null) problem = fxError ? 'Sem câmbio para esta moeda neste momento.' : 'A carregar o câmbio…';
   else if (!(amount > 0)) problem = buy ? 'Escreve quanto queres comprar.' : 'Escreve quantas unidades queres vender.';
   else if (!order) problem = whole ? 'Não chega para uma unidade inteira.' : 'O valor não chega para pagar a comissão.';
   else if (buy && order.totalEur > free + 0.005) problem = `Na conta simulada só tens ${cash(free, 'EUR')}.`;
   else if (!buy && order.quantity > (held?.quantity ?? 0) + 1e-9) problem = held?.quantity ? `Só tens ${quantityText(held.quantity)} na conta simulada.` : 'Ainda não tens este ativo na conta simulada.';
   else if (!buy && order.total <= 0) problem = 'Os custos são maiores do que o valor da venda.';
+
+  useEffect(() => {
+    if (params.side === 'venda' && held?.quantity) setText(String(held.quantity).replace('.', ','));
+    // só ao abrir
+  }, []);
 
   const changeSide = (s: Operation['side']) => {
     setSide(s);
@@ -102,25 +109,24 @@ export default function Simular() {
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
       <Body mute>{`Dinheiro fictício, preços reais. Tens ${cash(free, 'EUR')} na conta simulada.`}</Body>
       <Segmented<Operation['side']> value={side} onChange={changeSide} options={[{ value: 'compra', label: 'Comprar' }, { value: 'venda', label: 'Vender' }]} />
-      <Disclosure title={asset ? `${asset.name} · ${money(asset.last, asset.currency)}` : 'Escolhe o ativo'} initiallyOpen={!params.symbol}>
-        <Chips
-          options={tradable.map((a) => ({ value: a.symbol, label: a.name }))}
-          value={symbol}
-          onChange={(s) => {
-            setSymbol(s);
-            if (!buy) {
-              const q = positions(sims).list.find((p) => p.symbol === s)?.quantity;
-              setText(q ? String(q).replace('.', ',') : '');
-            }
-          }}
-        />
-      </Disclosure>
+      <AssetPicker
+        assets={tradable}
+        value={symbol}
+        first={[...new Set([...(buy ? [] : positions(sims).list.filter((p) => p.quantity > 0).map((p) => p.symbol)), ...(buy ? state.favorites : [])])]}
+        onChange={(s) => {
+          setSymbol(s);
+          if (!buy) {
+            const q = positions(sims).list.find((p) => p.symbol === s)?.quantity;
+            setText(q ? String(q).replace('.', ',') : '');
+          }
+        }}
+      />
 
       <Card>
         {buy ? <Chips options={[{ value: 'valor', label: 'Em euros' }, { value: 'quantidade', label: 'Em unidades' }]} value={by} onChange={(b) => { setBy(b); setText(b === 'valor' ? '500' : '1'); }} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: t.brand }}>
-          <TextInput value={text} onChangeText={setText} selectTextOnFocus keyboardType="decimal-pad" inputMode="decimal" placeholder="0" placeholderTextColor={t.rule} accessibilityLabel={buy && by === 'valor' ? 'Valor em euros' : 'Número de unidades'} style={[{ flex: 1, minWidth: 0, fontFamily: serif, fontSize: 40, color: t.ink, paddingVertical: 4 }, noOutline]} />
-          <Text style={{ fontFamily: serif, fontSize: buy && by === 'valor' ? 30 : 18, color: t.mute }}>{buy && by === 'valor' ? '€' : 'un.'}</Text>
+          <TextInput value={text} onChangeText={setText} selectTextOnFocus keyboardType="decimal-pad" inputMode="decimal" placeholder="0" placeholderTextColor={t.rule} accessibilityLabel={buy && by === 'valor' ? 'Valor em euros' : 'Número de unidades'} style={[{ flex: 1, minWidth: 0, fontFamily: display, fontWeight: '700', fontSize: 40, color: t.ink, paddingVertical: 4 }, noOutline]} />
+          <Text style={{ fontFamily: display, fontWeight: '700', fontSize: buy && by === 'valor' ? 30 : 18, color: t.mute }}>{buy && by === 'valor' ? '€' : 'un.'}</Text>
         </View>
         {buy && by === 'valor' ? <Body mute>Custos já incluídos neste valor.</Body> : null}
         {buy && asset?.kind !== 'Cripto' ? <Toggle label="Só unidades inteiras (algumas corretoras não deixam comprar frações)" value={wholeChoice} onChange={setWhole} /> : null}
@@ -170,7 +176,7 @@ export default function Simular() {
         </Card>
       ) : null}
 
-      {problem ? <Text accessibilityRole="alert" style={{ color: t.warn, fontSize: 14 }}>{problem}</Text> : <Button title={buy ? 'Confirmar compra simulada' : 'Confirmar venda simulada'} onPress={confirm} />}
+      {problem ? <Text accessibilityRole="alert" style={{ color: asset ? t.warn : t.mute, fontSize: 14 }}>{problem}</Text> : <Button title={buy ? 'Confirmar compra simulada' : 'Confirmar venda simulada'} onPress={confirm} />}
       <Body mute>{`Preço recolhido a ${new Date(index.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. O Rumo não envia ordens a nenhuma corretora.`}</Body>
     </ScrollView>
   );

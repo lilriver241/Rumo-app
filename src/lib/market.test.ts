@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assetStats, Candle, describeForAI, maxDrawdown, rsi, sliceRange, sma, toWeekly } from './market';
+import { assetStats, Candle, describeForAI, maxDrawdown, rsi, searchAssets, sliceRange, sma, toWeekly } from './market';
 
 const DAY = 86400;
 const start = Date.UTC(2021, 0, 4) / 1000; // segunda-feira
@@ -34,5 +34,12 @@ describe('market', () => {
     expect(s.fromHigh52).toBeCloseTo(-0.99, 1); // máximo intradiário 1% acima do fecho
     const txt = describeForAI({ symbol: 'X', name: 'Teste', kind: 'ETF', currency: 'EUR' }, c);
     expect(txt).toContain('Tendência: subida');
+  });
+  it('pesquisa sem acentos e com os melhores primeiro', () => {
+    const l = [{ symbol: 'GALP.LS', name: 'Galp Energia' }, { symbol: 'JMT.LS', name: 'Jerónimo Martins' }, { symbol: 'EDP.LS', name: 'EDP' }, { symbol: 'EDPR.LS', name: 'EDP Renováveis' }];
+    expect(searchAssets(l, 'jeronimo').map((a) => a.symbol)).toEqual(['JMT.LS']);
+    expect(searchAssets(l, 'edp')).toHaveLength(2);
+    expect(searchAssets(l, 'renov').map((a) => a.symbol)).toEqual(['EDPR.LS']);
+    expect(searchAssets(l, 'xyz')).toEqual([]);
   });
 });

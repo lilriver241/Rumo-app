@@ -68,7 +68,7 @@ export function AiChat({
           <Button title={copied === 'sim' ? 'Copiado' : 'Copiar para o Claude'} onPress={async () => setCopied((await copyText(promptToPaste(firstMessage(startQuestion ?? quick[0])))) ? 'sim' : 'falhou')} />
           {copied === 'sim' ? <Button ghost title="Abrir o Claude" onPress={() => Linking.openURL('https://claude.ai/new')} /> : null}
           {copied === 'falhou' ? <Body mute>O browser não deixou copiar. Tenta outra vez.</Body> : null}
-          <Body mute>O texto inclui o teu rendimento e as tuas metas, para a resposta ter isso em conta. Podes apagar essa parte antes de enviar.</Body>
+          <Body mute>O texto inclui as tuas posições, para a resposta ter isso em conta. Podes apagar essa parte antes de enviar.</Body>
           <Body mute>{intro}</Body>
           <Pressable onPress={() => router.push('/ia')} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ color: t.brand, fontWeight: '600' }}>Configurar IA ›</Text>

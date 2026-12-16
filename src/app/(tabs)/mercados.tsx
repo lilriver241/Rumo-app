@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { SearchField } from '@/components/asset-picker';
+import { AssetRow, Badge, dayChange, openAsset } from '@/components/asset-row';
+import { useCandleColors } from '@/components/candles';
+import { Body, Button, Card, Chips, H3, Screen } from '@/components/ui';
+import { money, signedPct } from '@/lib/format';
+import { AssetSummary, searchAssets } from '@/lib/market';
+import { useMarketIndex } from '@/state/market';
+import { useStore } from '@/state/store';
+import { useTheme } from '@/theme';
+
+const KINDS = [
+  { value: 'tudo', label: 'Tudo' },
+  { value: 'fav', label: 'Favoritos' },
+  { value: 'ETF', label: 'ETF' },
+  { value: 'Ação', label: 'Ações' },
+  { value: 'Cripto', label: 'Cripto' },
+  { value: 'Índice', label: 'Índices' },
+] as const;
+
+function Mover({ a }: { a: AssetSummary }) {
+  const t = useTheme();
+  const col = useCandleColors();
+  const c = dayChange(a) ?? 0;
+  return (
+    <Pressable onPress={() => openAsset(a.symbol)} accessibilityRole="button" accessibilityLabel={`${a.name}, ${signedPct(c)}`} style={{ width: 132, backgroundColor: t.surface, borderRadius: 16, padding: 14, gap: 6 }}>
+      <View style={{ marginLeft: -2 }}>
+        <Badge symbol={a.symbol} size={32} onSurface />
+      </View>
+      <Text numberOfLines={1} style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{a.name}</Text>
+      <Text style={{ color: t.mute, fontSize: 13 }}>{money(a.last, a.currency)}</Text>
+      <Text style={{ color: c >= 0 ? col.up : col.down, fontSize: 16, fontWeight: '700' }}>{signedPct(c)}</Text>
+    </Pressable>
+  );
+}
+
+export default function Mercados() {
+  const t = useTheme();
+  const { state } = useStore();
+  const { data, error, reload } = useMarketIndex();
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('tudo');
+  const assets = data?.assets ?? [];
+  const list = searchAssets(assets, q).filter((a) => q.trim() || kind === 'tudo' || (kind === 'fav' ? state.favorites.includes(a.symbol) : a.kind === kind));
+  // só ativos que se compram e com preço recente, para um feriado não aparecer como variação de hoje
+  const newest = Math.max(0, ...assets.map((a) => a.time));
+  const movers = assets.filter((a) => a.kind === 'Ação' && newest - a.time < 4 * 86400).sort((a, b) => Math.abs(dayChange(b) ?? 0) - Math.abs(dayChange(a) ?? 0)).slice(0, 8);
+
+  return (
+    <Screen title="Mercados">
+      <SearchField value={q} onChange={setQ} />
+      {!q.trim() ? <Chips options={KINDS} value={kind} onChange={setKind} /> : null}
+      {error && !data ? (
+        <Card>
+          <H3>Sem cotações</H3>
+          <Body mute>Os preços não abriram. Confirma a ligação e tenta outra vez.</Body>
+          <Button ghost title="Tentar outra vez" onPress={reload} />
+        </Card>
+      ) : null}
+      {!data && !error ? <ActivityIndicator color={t.ink} /> : null}
+      {data && kind === 'tudo' && !q.trim() ? (
+        <Card>
+          <H3>Maiores variações na última sessão</H3>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
+            {movers.map((a) => <Mover key={a.symbol} a={a} />)}
+          </ScrollView>
+        </Card>
+      ) : null}
+      {data ? (
+        <View>
+          {list.map((a) => <AssetRow key={a.symbol} a={a} />)}
+          {!list.length ? <Body mute>{kind === 'fav' && !q.trim() ? 'Ainda não tens favoritos. Abre um ativo e toca na estrela.' : 'Nenhum ativo encontrado.'}</Body> : null}
+        </View>
+      ) : null}
+      {data ? <Body mute>{`Preços do Yahoo Finance, com atraso, recolhidos a ${new Date(data.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Para seguir outro ativo, pede-me para o juntar à lista.`}</Body> : null}
+    </Screen>
+  );
+}

@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useCandleColors } from '@/components/candles';
 import { RulePicker } from '@/components/rule-test';
-import { Body, Button, Card, H3 } from '@/components/ui';
+import { Body, Button, Card, Chips, H3, Screen } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
 import { backtest, closedCandles, ruleState, signalKey, signals } from '@/lib/strategy';
 import { useAllAssets, useMarketIndex } from '@/state/market';
@@ -13,12 +13,15 @@ import { useTheme } from '@/theme';
 const RECENT_DAYS = 60;
 const day = (s: number) => new Date(s * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
 
-export function Sinais() {
+export default function Sinais() {
   const t = useTheme();
   const col = useCandleColors();
   const { state, update } = useStore();
   const { data: index, error, reload } = useMarketIndex();
-  const { data: assets, failed } = useAllAssets(index?.assets.map((a) => a.file) ?? []);
+  const [scope, setScope] = useState<'meus' | 'todos'>('meus');
+  // "Todos" descarrega o histórico completo da lista, por isso só a pedido
+  const mine = new Set([...state.favorites, ...state.operations.map((o) => o.symbol)]);
+  const { data: assets, failed } = useAllAssets(index?.assets.filter((a) => scope === 'todos' || mine.has(a.symbol)).map((a) => a.file) ?? []);
 
   const rows = useMemo(
     () =>
@@ -46,21 +49,24 @@ export function Sinais() {
 
   if (error && !index)
     return (
+      <Screen title="Sinais">
       <Card>
         <H3>Ainda sem cotações</H3>
         <Body mute>Os sinais precisam das cotações, que são atualizadas várias vezes por dia.</Body>
         <Button ghost title="Tentar outra vez" onPress={reload} />
       </Card>
+      </Screen>
     );
 
   return (
-    <>
+    <Screen title="Sinais">
+      <Chips options={[{ value: 'meus', label: 'Favoritos e carteira' }, { value: 'todos', label: 'Todos os ativos' }]} value={scope} onChange={setScope} />
       <Card>
         <H3>Regra que estás a acompanhar</H3>
         <RulePicker />
       </Card>
 
-      {!assets ? (
+      {index && !mine.size && scope === 'meus' ? <Body>Junta favoritos para veres os sinais deles.</Body> : !assets ? (
         <Card>
           <ActivityIndicator color={t.brand} />
           <Body mute>A calcular os sinais…</Body>
@@ -114,7 +120,7 @@ export function Sinais() {
                     </Pressable>
                   ) : (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <Button title="Segui e registar" onPress={() => router.push({ pathname: '/nova-operacao', params: { symbol: a.symbol, side: inn ? 'compra' : 'venda', signal: key } })} />
+                      <Button title="Segui e registar" onPress={() => router.push({ pathname: '/nova-operacao', params: { symbol: a.symbol, side: inn ? 'compra' : 'venda', signal: key, mode: state.account } })} />
                       <Button ghost title="Ignorei" onPress={() => decide(key, 'ignorei')} />
                     </View>
                   )}
@@ -144,6 +150,6 @@ export function Sinais() {
         </>
       )}
       <Body mute>Os sinais usam só o preço de fecho e descrevem o passado. Abre um ativo para ver se a regra teria compensado. O Rumo não compra nem vende nada: as ordens são dadas por ti, na tua corretora.</Body>
-    </>
+    </Screen>
   );
 }

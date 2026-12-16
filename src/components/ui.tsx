@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatNumberInput, formatTyping, parseNumberInput } from '@/lib/profile';
-import { noOutline, serif, useTheme } from '@/theme';
+import { formatNumberInput, formatTyping, parseNumberInput } from '@/lib/input';
+import { display, noOutline, useTheme } from '@/theme';
 
 export function Screen({ kicker, title, children, overlay }: { kicker?: string; title: string; children: ReactNode; overlay?: ReactNode }) {
   const t = useTheme();
@@ -13,7 +13,7 @@ export function Screen({ kicker, title, children, overlay }: { kicker?: string; 
         <Text style={[s.title, { color: t.ink }]} accessibilityRole="header">
           {title}
         </Text>
-        <View style={{ gap: 16 }}>{children}</View>
+        <View style={{ gap: 24 }}>{children}</View>
       </ScrollView>
       {overlay}
     </SafeAreaView>
@@ -26,7 +26,7 @@ export function Card({ children, style, hero }: { children: ReactNode; style?: V
     <View
       style={[
         s.card,
-        hero ? { backgroundColor: t.brandBg, borderColor: t.brandBg } : { backgroundColor: t.bg, borderColor: t.rule },
+        hero ? { backgroundColor: t.brandBg, borderRadius: 16, padding: 18 } : null,
         style,
       ]}
     >
@@ -47,7 +47,7 @@ export function H3({ children }: { children: ReactNode }) {
 
 export function Big({ children, onBrand, size = 30 }: { children: ReactNode; onBrand?: boolean; size?: number }) {
   const t = useTheme();
-  return <Text style={{ fontFamily: serif, fontSize: size, lineHeight: size * 1.15, color: onBrand ? t.onBrand : t.brand }}>{children}</Text>;
+  return <Text style={{ fontFamily: display, fontWeight: '700', fontSize: size, lineHeight: size * 1.15, color: onBrand ? t.onBrand : t.brand }}>{children}</Text>;
 }
 
 export function Body({ children, mute, onBrand }: { children: ReactNode; mute?: boolean; onBrand?: boolean }) {
@@ -116,22 +116,6 @@ export function NumberField({ label, value, onChange, disabled, suffix, hint }: 
   );
 }
 
-/** Botão redondo "+" fixo no canto inferior direito. */
-export function Fab({ label, onPress }: { label: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={{ position: 'absolute', right: 20, bottom: 20, height: 56, paddingHorizontal: 20, borderRadius: 28, backgroundColor: t.brand, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}
-    >
-      <Text style={{ color: t.bg, fontSize: 24, fontWeight: '600', lineHeight: 26 }}>+</Text>
-      <Text style={{ color: t.bg, fontSize: 16, fontWeight: '600' }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 /** Secção que abre e fecha. */
 export function Disclosure({ title, children, initiallyOpen = false }: { title: string; children: ReactNode; initiallyOpen?: boolean }) {
   const t = useTheme();
@@ -139,7 +123,7 @@ export function Disclosure({ title, children, initiallyOpen = false }: { title: 
   return (
     <View>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ color: t.brand, fontWeight: '600', fontSize: 15 }}>{title}</Text>
+        <Text style={{ color: t.brand, fontWeight: '600', fontSize: 16 }}>{title}</Text>
         <Text style={{ color: t.brand, fontSize: 18 }}>{open ? '−' : '+'}</Text>
       </Pressable>
       {open ? <View style={{ gap: 12 }}>{children}</View> : null}
@@ -169,7 +153,7 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: 18, backgroundColor: on ? t.brand : 'transparent', borderWidth: 1, borderColor: on ? t.brand : t.rule }}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: 18, backgroundColor: on ? t.brand : t.surface }}>
             <Text style={{ color: on ? t.bg : t.ink, fontWeight: '600', fontSize: 13 }}>{o.label}</Text>
           </Pressable>
         );
@@ -182,12 +166,12 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
 export function Segmented<T extends string>({ options, value, onChange, compact }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; compact?: boolean }) {
   const t = useTheme();
   return (
-    <View style={[s.seg, { borderColor: t.brand }, compact && { alignSelf: 'stretch' }]}>
+    <View style={[s.seg, { backgroundColor: t.surface }, compact && { alignSelf: 'stretch' }]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.segItem, compact && { flexGrow: 1, paddingHorizontal: 4, alignItems: 'center' }, on && { backgroundColor: t.brand }]}>
-            <Text numberOfLines={1} style={{ color: on ? t.bg : t.brand, fontWeight: '600', ...(compact ? { fontSize: 13 } : null) }}>{o.label}</Text>
+            <Text numberOfLines={1} style={{ color: on ? t.bg : t.mute, fontWeight: '600', ...(compact ? { fontSize: 13 } : null) }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -198,8 +182,8 @@ export function Segmented<T extends string>({ options, value, onChange, compact 
 export function Button({ title, onPress, ghost }: { title: string; onPress: () => void; ghost?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[s.btn, ghost ? { borderWidth: 1, borderColor: t.brand } : { backgroundColor: t.brand }]}>
-      <Text style={{ color: ghost ? t.brand : t.bg, fontWeight: '600', fontSize: 15 }}>{title}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={[s.btn, ghost ? { backgroundColor: t.surface } : { backgroundColor: t.brand }]}>
+      <Text style={{ color: ghost ? t.brand : t.bg, fontWeight: '600', fontSize: 16 }}>{title}</Text>
     </Pressable>
   );
 }
@@ -207,15 +191,15 @@ export function Button({ title, onPress, ghost }: { title: string; onPress: () =
 export const s = StyleSheet.create({
   screen: { padding: 20, paddingBottom: 40, maxWidth: 960, width: '100%', alignSelf: 'center' },
   kicker: { fontSize: 13, marginBottom: 4 },
-  title: { fontFamily: serif, fontSize: 32, lineHeight: 36, marginBottom: 20 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 18, gap: 8 },
+  title: { fontFamily: display, fontWeight: '700', letterSpacing: -0.6, fontSize: 30, lineHeight: 36, marginBottom: 16 },
+  card: { gap: 10, paddingVertical: 8 },
   label: { fontSize: 13 },
-  h3: { fontFamily: serif, fontSize: 20, marginBottom: 4 },
+  h3: { fontFamily: display, fontWeight: '700', letterSpacing: -0.3, fontSize: 20, lineHeight: 26, marginBottom: 4 },
   bar: { height: 10, borderRadius: 6, overflow: 'hidden' },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   fieldLabel: { fontSize: 14, fontWeight: '500', marginBottom: 6 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-  seg: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, overflow: 'hidden', alignSelf: 'flex-start' },
-  segItem: { paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
-  btn: { borderRadius: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  seg: { flexDirection: 'row', borderRadius: 22, padding: 3, alignSelf: 'flex-start' },
+  segItem: { paddingHorizontal: 16, minHeight: 38, borderRadius: 19, justifyContent: 'center' },
+  btn: { borderRadius: 26, paddingHorizontal: 20, minHeight: 52, justifyContent: 'center', alignItems: 'center' },
 });

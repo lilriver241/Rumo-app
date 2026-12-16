@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daySec, eurReport, history, Operation, positions, Serie, simBalance, totals } from './portfolio';
+import { daySec, eurReport, history, periodGain, Operation, positions, Serie, simBalance, totals } from './portfolio';
 
 const op = (p: Partial<Operation>): Operation => ({ id: Math.random().toString(), date: '2026-01-10', symbol: 'EDP.LS', name: 'EDP', currency: 'EUR', side: 'compra', quantity: 10, price: 4, fees: 0, mode: 'real', ...p });
 
@@ -56,5 +56,16 @@ describe('em euros', () => {
   });
   it('saldo simulado', () => {
     expect(simBalance(1000, [op({ fees: 1 }), op({ side: 'venda', quantity: 5, price: 6, fees: 1 })], fx)).toBeCloseTo(1000 - 41 + 29);
+  });
+});
+
+describe('ganho do período', () => {
+  const p = (value: number, invested: number) => ({ day: 0, value, invested, benchmark: 0 });
+  it('não confunde reforços com ganhos', () => {
+    expect(periodGain([p(100, 100), p(220, 200)])).toEqual({ gain: 20, pct: 10 });
+  });
+  it('na conta simulada conta com o dinheiro parado', () => {
+    expect(periodGain([p(100, 100), p(150, 100)], 900)).toEqual({ gain: 50, pct: 5 });
+    expect(periodGain([], 0)).toEqual({ gain: 0, pct: null });
   });
 });

@@ -1,166 +1,170 @@
-import { Link, router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
-import { ChartCaption, LineChart } from '@/components/charts';
-import { Bar, Body, Card, H3, Label, Screen } from '@/components/ui';
-import { summarize } from '@/lib/budget';
-import { monthsToGoal, simulateMortgage } from '@/lib/credit';
-import { eur, monthYearFromNow, pct } from '@/lib/format';
-import { healthScore } from '@/lib/health';
-import { freeCashAfterGoals, savingsPath } from '@/lib/plan';
-import { useCategories, useStore } from '@/state/store';
-import { useTheme } from '@/theme';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AssetRow, ListRow, openAsset } from '@/components/asset-row';
+import { useCandleColors } from '@/components/candles';
+import { SettingsIcon } from '@/components/icons';
+import { PriceLine } from '@/components/price-line';
+import { Body, Button, Card, Chips, Disclosure, H3, Row, Segmented } from '@/components/ui';
+import { cash, signedPct } from '@/lib/format';
+import { todayIso } from '@/lib/input';
+import { daySec, eurRate, eurReport, history, OperationMode, periodGain, positions, Serie, simBalance } from '@/lib/portfolio';
+import { quantityText } from '@/lib/ticket';
+import { useAllAssets, useFx, useMarketIndex } from '@/state/market';
+import { useStore } from '@/state/store';
+import { display, useTheme } from '@/theme';
 
-const mLabel = (i: number) => {
-  const d = new Date();
-  d.setMonth(d.getMonth() + i);
-  return d.toLocaleDateString('pt-PT', { month: 'short', year: '2-digit' });
-};
+const BENCHMARK = 'VWCE.DE';
+const PERIODS = [
+  { value: '7', label: '1S' },
+  { value: '31', label: '1M' },
+  { value: '183', label: '6M' },
+  { value: '366', label: '1A' },
+  { value: '0', label: 'Máx' },
+] as const;
+const gainText = (v: number) => (Math.abs(v) < 0.005 ? cash(0, 'EUR') : `${v > 0 ? '+' : '−'}${cash(Math.abs(v), 'EUR')}`);
 
-type StepHref = '/nova-despesa' | '/metas' | '/poupar' | '/casa' | '/orcamento';
-
-export default function Home() {
+export default function Carteira() {
   const t = useTheme();
-  const { state, reset } = useStore();
-  const cats = useCategories();
-  const budget = summarize(state.income, state.transactions, cats);
-  const hasTx = state.transactions.some((x) => x.amount < 0);
-  const m = simulateMortgage(state.mortgage);
-  const months = monthsToGoal(m.cashTotal, state.saved, state.monthlySaving);
-  const estSpending = hasTx ? budget.spent : Math.max(0, state.income - state.monthlySaving - state.mortgage.otherDebtMonthly);
-  const emergency = state.goals.find((g) => g.id === 'emergencia')?.saved ?? state.emergencyFund;
-  const emergencyMonths = estSpending > 0 ? emergency / estSpending : 0;
-  const horizon = Math.max(6, Math.min(60, Number.isFinite(months) ? months + 3 : 36));
-  const depositNet = (state.products.find((p) => p.id === 'dp')?.grossReturnPct ?? 2.2) * 0.72;
-  const allGoals = [{ id: 'casa', name: '', target: m.cashTotal, saved: state.saved, monthly: state.monthlySaving }, ...state.goals];
-  const free = freeCashAfterGoals(state.income, budget.spent, allGoals);
-  const score = healthScore({
-    savingsRatePct: hasTx ? budget.savingsRatePct : (state.monthlySaving / Math.max(1, state.income)) * 100,
-    emergencyMonths,
-    dstiPct: m.dsti,
-    idleCash: state.idleCash,
-  });
-  const spentPct = state.income > 0 ? (budget.spent / state.income) * 100 : 0;
-  const over = budget.byCategory.filter((c) => c.spent > c.budget).map((c) => c.name);
-  const restart = () => {
-    reset();
-    router.replace('/bem-vindo');
-  };
+  const col = useCandleColors();
+  const { state, update } = useStore();
+  const { conta } = useLocalSearchParams<{ conta?: string }>();
+  useEffect(() => {
+    if (conta === 'real' || conta === 'simulada') update({ account: conta });
+    // só quando o endereço muda
+  }, [conta]);
+  const mode = state.account;
+  const sim = mode === 'simulada';
+  const { data: index, error, reload } = useMarketIndex();
+  const { data: fxData, error: fxError } = useFx();
+  const fx: Serie = fxData?.usdPerEur ?? [];
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]['value']>('0');
+  const [scrub, setScrub] = useState<number | null>(null);
+  const [all, setAll] = useState(false);
 
-  const headline =
-    months === 0
-      ? 'Já tens o dinheiro para a entrada da casa.'
-      : Number.isFinite(months)
-        ? `Faltam ${months} meses para a entrada da casa.`
-        : 'Define quanto poupas por mês para saberes quando compras casa.';
+  const today = todayIso();
+  const ops = state.operations.filter((o) => o.mode === mode);
+  const prices = Object.fromEntries((index?.assets ?? []).map((a) => [a.symbol, a.last]));
+  const kinds = Object.fromEntries((index?.assets ?? []).map((a) => [a.symbol, a.kind]));
+  const ready = !!index && (!!fxData || !!fxError);
+  const r = ready ? eurReport(ops, prices, kinds, fx, today) : null;
+  const symbols = [...new Set([BENCHMARK, ...ops.map((o) => o.symbol)])];
+  const { data: assets } = useAllAssets(ops.length ? (index?.assets ?? []).filter((a) => symbols.includes(a.symbol)).map((a) => a.file) : []);
+  const curve = useMemo(() => {
+    if (!assets || !ready) return [];
+    const closes: Record<string, Serie> = Object.fromEntries(assets.map((a) => [a.symbol, a.candles.map((c) => [c[0], c[4]] as [number, number])]));
+    return history(state.operations.filter((o) => o.mode === mode), closes, closes[BENCHMARK] ?? [], fxData?.usdPerEur ?? [], today);
+  }, [assets, ready, state.operations, mode, fxData, today]);
 
-  const steps = (
-    [
-      !hasTx && { title: 'Regista a primeira despesa', note: 'Toca no botão + em baixo. Leva 5 segundos.', href: '/nova-despesa', tab: 'Registar' },
-      emergencyMonths < 3 && { title: emergency > 0 ? 'Reforça o fundo de emergência' : 'Cria um fundo de emergência', note: emergency > 0 ? emergencyMonths >= 0.5 ? `Cobre ${emergencyMonths.toFixed(1).replace('.', ',')} meses de despesas. O ideal são 6.` : `Tens ${eur(emergency)} de reserva. O ideal são 6 meses de despesas.` : 'Uma reserva de 6 meses de despesas, para imprevistos.', href: '/metas', tab: 'Metas' },
-      state.idleCash > 1000 && { title: `Põe os ${eur(state.idleCash)} parados a render`, note: `Cerca de ${eur((state.idleCash * depositNet) / 100)} líquidos por ano num depósito.`, href: '/poupar', tab: 'Poupar' },
-      m.dsti > 40 && { title: 'A prestação da casa pesa no rendimento', note: `Taxa de esforço de ${pct(m.dsti)}. Experimenta outro preço ou prazo.`, href: '/casa', tab: 'Casa' },
-      over.length > 0 && { title: 'Categorias acima do orçamento', note: over.join(', '), href: '/orcamento', tab: 'Gastos' },
-    ].filter(Boolean) as { title: string; note: string; href: StepHref; tab: string }[]
-  ).slice(0, 3);
+  const balance = simBalance(state.simCash, ops, fx);
+  const total = (r?.value ?? 0) + (sim ? balance : 0);
+  const shown = period === '0' ? curve : curve.slice(-Number(period) - 1);
+  // na conta simulada o dinheiro parado faz parte do total; na real só há registo do que foi investido
+  const line = shown.map((p) => (sim ? state.simCash - p.invested + p.value : p.value));
+  const upTo = scrub == null ? shown : shown.slice(0, scrub + 1);
+  // desde o início, o ponto de partida é antes da primeira compra: assim os custos desse dia também contam
+  const fromStart = shown.length === curve.length;
+  const g = periodGain(fromStart ? [{ day: 0, value: 0, invested: 0, benchmark: 0 }, ...upTo] : upTo, sim && shown[0] ? state.simCash - (fromStart ? 0 : shown[0].invested) : 0);
+  const point = scrub == null ? null : shown[scrub];
+  const open = positions(ops).list.filter((p) => p.quantity > 0);
+  const favorites = (index?.assets ?? []).filter((a) => state.favorites.includes(a.symbol));
+  const last = curve[curve.length - 1];
+  const vsWorld = last ? last.value - last.benchmark : 0;
+  const recent = [...ops].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 
   return (
-    <Screen kicker={`Olá, ${state.name}`} title={headline}>
-      {state.sample ? (
-        <Pressable onPress={restart} accessibilityRole="button">
-          <Card style={{ backgroundColor: t.surface, borderColor: t.surface }}>
-            <Text style={{ color: t.ink, fontWeight: '600' }}>Estás a ver dados de exemplo.</Text>
-            <Text style={{ color: t.brand, fontWeight: '600' }}>Começar com os meus números ›</Text>
-          </Card>
-        </Pressable>
-      ) : null}
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.bg }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 24, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Segmented<OperationMode> value={mode} onChange={(account) => update({ account })} options={[{ value: 'simulada', label: 'Simulada' }, { value: 'real', label: 'Real' }]} />
+          <Pressable onPress={() => router.push('/definicoes')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <SettingsIcon color={t.ink} />
+          </Pressable>
+        </View>
 
-      <Link href="/casa" asChild>
-        <Pressable accessibilityRole="link">
-          <Card hero>
-            <Label onBrand>Entrada e custos da casa</Label>
-            <Text style={{ color: t.onBrand, fontSize: 28, fontWeight: '700' }}>
-              {eur(state.saved)} <Text style={{ fontSize: 18, fontWeight: '400' }}>de {eur(m.cashTotal)}</Text>
-            </Text>
-            <Bar onBrand value={(state.saved / Math.max(1, m.cashTotal)) * 100} />
-            <Body onBrand>
-              {Number.isFinite(months) && months > 0
-                ? `Poupando ${eur(state.monthlySaving)} por mês, chegas lá em ${monthYearFromNow(months)}. Prestação prevista: ${eur(m.paymentWithInsurance)}/mês.`
-                : months === 0
-                  ? `Prestação prevista: ${eur(m.paymentWithInsurance)}/mês.`
-                  : 'Toca para ajustar a casa e o plano.'}
-            </Body>
-            <Text style={{ color: t.onBrand, fontWeight: '600' }}>Ver simulação ›</Text>
-          </Card>
-        </Pressable>
-      </Link>
+        <View>
+          <Text style={{ color: t.mute, fontSize: 14 }}>{point ? new Date(point.day * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : sim ? 'Conta simulada, sem dinheiro real' : 'O que registaste da tua corretora'}</Text>
+          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: display, fontWeight: '700', fontSize: 42, lineHeight: 50, letterSpacing: -1.2, fontVariant: ['tabular-nums'] }}>{ready ? cash(point ? line[scrub!] : total, 'EUR') : '…'}</Text>
+          {shown.length > 1 ? <Text style={{ color: g.gain >= 0 ? col.up : col.down, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{`${gainText(g.gain)}${g.pct == null ? '' : ` (${signedPct(g.pct)})`}`}</Text> : null}
+        </View>
 
-      <Link href="/orcamento" asChild>
-        <Pressable accessibilityRole="link">
+        {shown.length > 1 ? (
+          <View style={{ gap: 12 }}>
+            <PriceLine values={line} onScrub={setScrub} label={`Evolução da carteira, ${shown.length} dias`} />
+            <Chips options={PERIODS} value={period} onChange={setPeriod} />
+          </View>
+        ) : null}
+
+        {error && !index ? (
           <Card>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-              <H3>Este mês</H3>
-              <Text style={{ color: t.mute, fontSize: 13 }}>Saúde financeira {score}/100</Text>
-            </View>
-            {hasTx ? (
-              <>
-                <Text style={{ color: t.ink, fontSize: 16 }}>
-                  Gastaste <Text style={{ fontWeight: '700' }}>{eur(budget.spent)}</Text> de {eur(state.income)}.
-                </Text>
-                <Bar value={spentPct} over={spentPct > 100} />
-                <Text style={{ color: free >= 0 ? t.brand : t.warn, fontWeight: '600', fontSize: 16 }}>
-                  {free >= 0 ? `Ainda tens ${eur(free)} livres depois das metas.` : `Faltam ${eur(-free)} para cumprires as metas este mês.`}
-                </Text>
-              </>
-            ) : (
-              <Body mute>Ainda sem despesas registadas. Regista à medida que gastas, ou importa o extrato do banco em Gastos.</Body>
-            )}
+            <H3>Sem cotações</H3>
+            <Body mute>Os teus registos estão guardados. Faltam só os preços.</Body>
+            <Button ghost title="Tentar outra vez" onPress={reload} />
           </Card>
-        </Pressable>
-      </Link>
+        ) : null}
+        {!index && !error ? <ActivityIndicator color={t.ink} /> : null}
 
-      {steps.length ? (
-        <Card>
-          <H3>O que fazer a seguir</H3>
-          {steps.map((s) => (
-            <Link key={s.title} href={s.href} asChild>
-              <Pressable accessibilityRole="link" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.rule }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: t.ink, fontWeight: '600', fontSize: 15 }}>{s.title}</Text>
-                  <Body mute>{s.note}</Body>
-                </View>
-                <Text style={{ color: t.brand, fontWeight: '600' }}>{s.tab} ›</Text>
-              </Pressable>
-            </Link>
-          ))}
-        </Card>
-      ) : null}
+        {ready && !ops.length ? (
+          <Card>
+            <H3>{sim ? 'Faz a tua primeira compra simulada' : 'Regista o que já compraste'}</H3>
+            <Body>{sim ? `Tens ${cash(state.simCash, 'EUR')} fictícios para investir a preços reais.` : 'Escreve as operações que fizeste na corretora para veres aqui o valor, o ganho e o imposto estimado.'}</Body>
+            <Button title={sim ? 'Simular compra' : 'Registar operação'} onPress={() => (sim ? router.push('/simular') : router.push({ pathname: '/nova-operacao', params: { mode } }))} />
+          </Card>
+        ) : null}
 
-      <Card>
-        <H3>{Number.isFinite(months) ? 'Como cresce a tua poupança' : 'A tua poupança nos próximos 3 anos'}</H3>
-        <LineChart
-          height={200}
-          yFormat={(v) => `${Math.round(v / 1000)} mil €`}
-          target={{ value: m.cashTotal, label: 'Meta da casa' }}
-          series={[{ label: 'Poupança', values: savingsPath(state.saved, state.monthlySaving, horizon, depositNet), color: t.brand }]}
-          marker={Number.isFinite(months) && months > 0 ? { index: months, label: mLabel(months) } : undefined}
-          xLabels={[
-            { index: 0, label: 'Hoje' },
-            { index: Math.round(horizon / 2), label: mLabel(Math.round(horizon / 2)) },
-            { index: horizon, label: mLabel(horizon) },
-          ]}
-        />
-        <ChartCaption>Inclui juros de um depósito a {pct(depositNet, 2)} líquidos.</ChartCaption>
-      </Card>
+        {ready && (open.length || (sim && ops.length)) ? (
+          <Card>
+            <H3>Investimentos</H3>
+            <View>
+              {open.map((p) => {
+                const price = prices[p.symbol];
+                const rate = eurRate(p.currency, daySec(today), fx);
+                return <ListRow key={p.symbol} symbol={p.symbol} title={p.name} note={`${quantityText(p.quantity)} un.`} value={price == null || rate == null ? 'Sem cotação' : cash(p.quantity * price * rate, 'EUR')} change={price == null ? null : (price / p.avgPrice - 1) * 100} onPress={() => openAsset(p.symbol)} />;
+              })}
+            </View>
+            {sim ? <Row left="Dinheiro disponível" right={cash(balance, 'EUR')} /> : null}
+          </Card>
+        ) : null}
 
-      <Link href="/copia" asChild>
-        <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ color: t.brand, textAlign: 'center', fontWeight: '600' }}>Guardar ou repor cópia dos meus dados</Text>
-        </Pressable>
-      </Link>
-      <Pressable onPress={restart} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: t.mute, textAlign: 'center' }}>Recomeçar com outras respostas</Text>
-      </Pressable>
-      <Body mute>Simulações informativas. Não constituem aconselhamento financeiro.</Body>
-    </Screen>
+        {favorites.length ? (
+          <Card>
+            <H3>Favoritos</H3>
+            <View>{favorites.map((a) => <AssetRow key={a.symbol} a={a} />)}</View>
+          </Card>
+        ) : null}
+
+        {r && ops.length ? (
+          <Card>
+            <H3>Resultado</H3>
+            {last ? (
+              <Body>{Math.abs(vsWorld) < 1 ? 'Estás praticamente igual a ter posto o mesmo dinheiro, nas mesmas datas, num ETF mundial.' : `Tens ${cash(Math.abs(vsWorld), 'EUR')} ${vsWorld > 0 ? 'a mais' : 'a menos'} do que se tivesses posto o mesmo dinheiro, nas mesmas datas, num ETF mundial (VWCE).`}</Body>
+            ) : null}
+            <Disclosure title="Ganhos e imposto estimado">
+              <Row left="Investido, menos o que já tiraste" right={cash(r.netInvested, 'EUR')} />
+              <Row left="Ganho total, antes de imposto" right={gainText(r.gain)} />
+              <Row left={`Mais-valias das vendas de ${today.slice(0, 4)}`} right={gainText(r.yearGain)} />
+              <Row left="Imposto estimado dessas vendas" right={cash(r.yearTax, 'EUR')} />
+              <Row left={r.taxIfSold < -0.005 ? 'Imposto que poupavas se vendesses tudo hoje' : 'Imposto a mais se vendesses tudo hoje'} right={cash(Math.abs(r.taxIfSold), 'EUR')} />
+              {r.missing.length ? <Body mute>{`Sem cotação ou câmbio, fora destas contas: ${r.missing.join(', ')}.`}</Body> : null}
+              <Body mute>Estimativa a 28%, com a redução por tempo de detenção. Saem primeiro as compras mais antigas. Não trata o englobamento nem inclui dividendos recebidos. Confirma antes de entregares o IRS.</Body>
+            </Disclosure>
+          </Card>
+        ) : null}
+
+        {recent.length ? (
+          <Card>
+            <H3>Atividade</H3>
+            <View>
+              {(all ? recent : recent.slice(0, 5)).map((o) => (
+                <ListRow key={o.id} symbol={o.symbol} title={o.name} note={`${o.side === 'compra' ? 'Compra' : 'Venda'} · ${o.date.split('-').reverse().join('/')}`} value={`${o.side === 'compra' ? '−' : '+'}${cash(o.quantity * o.price + (o.side === 'compra' ? o.fees : -o.fees), o.currency)}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} />
+              ))}
+            </View>
+            {recent.length > 5 && !all ? <Button ghost title={`Ver todas (${recent.length})`} onPress={() => setAll(true)} /> : null}
+            <Button ghost title={sim ? 'Registar uma operação passada' : 'Registar operação'} onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
+          </Card>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
   );
 }

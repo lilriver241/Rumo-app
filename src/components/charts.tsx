@@ -1,6 +1,6 @@
-import { ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { LayoutChangeEvent, Text, View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '@/theme';
 
 function useWidth(): [number, (e: LayoutChangeEvent) => void] {
@@ -126,64 +126,4 @@ export function LineChart({
       ) : null}
     </View>
   );
-}
-
-/** Barras empilhadas de duas partes (ex.: capital e juros por ano), com rótulos diretos. */
-export function StackedBars({
-  rows,
-  a,
-  b,
-  height = 180,
-  every = 5,
-}: {
-  rows: { label: string; a: number; b: number }[];
-  a: { label: string; color: string };
-  b: { label: string; color: string };
-  height?: number;
-  every?: number;
-}) {
-  const t = useTheme();
-  const [w, onLayout] = useWidth();
-  const max = Math.max(1, ...rows.map((r) => r.a + r.b));
-  const padB = 20;
-  const ih = height - padB;
-  const bw = rows.length ? w / rows.length : 0;
-  return (
-    <View>
-      <View style={{ flexDirection: 'row', gap: 16, marginBottom: 6 }}>
-        <Text style={{ color: a.color, fontWeight: '600', fontSize: 13 }}>■ {a.label}</Text>
-        <Text style={{ color: b.color, fontWeight: '600', fontSize: 13 }}>■ {b.label}</Text>
-      </View>
-      <View onLayout={onLayout} style={{ height, width: '100%', overflow: 'hidden' }}>
-        {w > 0 ? (
-          <Svg width="100%" height={height} viewBox={`0 0 ${w} ${height}`} style={{ position: 'absolute', left: 0, top: 0 }}>
-            {rows.map((r, i) => {
-              const ha = (r.a / max) * ih;
-              const hb = (r.b / max) * ih;
-              const gx = i * bw + bw * 0.15;
-              const gw = bw * 0.7;
-              return (
-                <G key={r.label}>
-                  <Rect x={gx} y={ih - ha} width={gw} height={ha} fill={a.color} />
-                  <Rect x={gx} y={ih - ha - hb} width={gw} height={hb} fill={b.color} />
-                </G>
-              );
-            })}
-            {rows.map((r, i) =>
-              i === 0 || (i + 1) % every === 0 ? (
-                <SvgText fontFamily={FONT} key={`t${r.label}`} x={i * bw + bw / 2} y={height - 5} fontSize={11} fill={t.mute} textAnchor="middle">
-                  {r.label}
-                </SvgText>
-              ) : null,
-            )}
-          </Svg>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-export function ChartCaption({ children }: { children: ReactNode }) {
-  const t = useTheme();
-  return <Text style={{ color: t.mute, fontSize: 13, lineHeight: 19, marginTop: 4 }}>{children}</Text>;
 }

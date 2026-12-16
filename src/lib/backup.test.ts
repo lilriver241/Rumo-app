@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AppState } from '@/state/store';
-import { makeBackup, parseBackup } from './backup';
+import { makeBackup, migrateV1, parseBackup } from './backup';
 import { Operation } from './portfolio';
 import { ticketNumber, ticketText } from './ticket';
 
 const op: Operation = { id: '1797400000000-ab12c', date: '2026-12-16', symbol: 'AAPL', name: 'Apple', currency: 'USD', side: 'compra', quantity: 2, price: 100, fees: 1, mode: 'simulada' };
-const model = { name: '', income: 0, transactions: [], goals: [], products: [], operations: [], signalDecisions: {}, orderCosts: { commission: 1, spreadPct: 0.1 }, sample: true, lastBackup: null } as unknown as AppState;
-const mine = { ...model, name: 'Ana', income: 1500, operations: [op], transactions: [{ date: '2026-12-01', description: 'Café', amount: -1 }], signalDecisions: { a: 'segui' } } as AppState;
+const model = { account: 'simulada', favorites: ['A'], simCash: 10, operations: [], signalDecisions: {}, orderCosts: { commission: 1, spreadPct: 0.1 }, lastBackup: null } as unknown as AppState;
+const mine = { ...model, simCash: 1500, favorites: ['B', 'C'], operations: [op], signalDecisions: { a: 'segui' } } as AppState;
 const now = new Date('2026-12-16T08:00:00Z');
 const edit = (f: (d: Record<string, any>) => void) => {
   const j = JSON.parse(makeBackup(mine, now));
@@ -23,9 +23,9 @@ describe('cópia de segurança', () => {
     expect(parseBackup('olá', model).ok).toBe(false);
     expect(parseBackup('{"a":1}', model).ok).toBe(false);
     expect(edit((j) => (j.version = 2)).ok).toBe(false);
-    expect(edit((j) => (j.data.income = 'muito')).ok).toBe(false);
+    expect(edit((j) => (j.data.simCash = 'muito')).ok).toBe(false);
     expect(edit((j) => (j.data.operations[0].quantity = -1)).ok).toBe(false);
-    expect(edit((j) => (j.data.transactions = null)).ok).toBe(false);
+    expect(edit((j) => (j.data.favorites = [1])).ok).toBe(false);
     expect(edit((j) => j.data.operations.push({ ...op, id: 'x', side: 'venda', quantity: 5 })).ok).toBe(false);
   });
   it('aceita cópias sem campos novos e ignora campos desconhecidos', () => {
@@ -35,6 +35,22 @@ describe('cópia de segurança', () => {
     });
     expect(r.ok && r.state.orderCosts.spreadPct).toBe(0.1);
     expect(r.ok && 'estranho' in r.state).toBe(false);
+  });
+});
+
+describe('passagem da versão com finanças pessoais', () => {
+  const old = { income: 2900, goals: [{ id: 'x' }], operations: [{ ...op, mode: 'real' }], simCash: 500, lastBackup: '2026-12-16T07:30:00.000Z' };
+  it('traz a carteira e deixa o resto de fora', () => {
+    const s = migrateV1(old, model);
+    expect(s.operations).toHaveLength(1);
+    expect(s.account).toBe('real');
+    expect(s.simCash).toBe(500);
+    expect(s.lastBackup).toBe(old.lastBackup);
+    expect('income' in s).toBe(false);
+  });
+  it('dados estragados não impedem a app de abrir', () => {
+    expect(migrateV1(null, model)).toMatchObject({ operations: [], account: 'simulada' });
+    expect(migrateV1({ operations: 'x' }, model)).toEqual(model);
   });
 });
 

@@ -1,25 +1,26 @@
 import { Platform, useColorScheme } from 'react-native';
 
+// Preto e branco, com cor só para ganhos, perdas e avisos.
 const light = {
   bg: '#ffffff',
-  surface: '#f3f6f6',
-  ink: '#14161a',
-  mute: '#5b6168',
-  rule: '#e2e5e8',
-  brand: '#0b5d63',
-  brandBg: '#0b5d63',
+  surface: '#f2f2f3',
+  ink: '#0b0b0c',
+  mute: '#66666c',
+  rule: '#e6e6e8',
+  brand: '#0b0b0c',
+  brandBg: '#0b0b0c',
   onBrand: '#ffffff',
   warn: '#b4441f',
 };
 
 const dark: typeof light = {
-  bg: '#0d1416',
-  surface: '#131f23',
-  ink: '#e8eef0',
-  mute: '#9aa8ad',
-  rule: '#22313a',
-  brand: '#4fb3ba',
-  brandBg: '#0f4a4f',
+  bg: '#0b0b0c',
+  surface: '#1b1b1e',
+  ink: '#ffffff',
+  mute: '#9c9ca3',
+  rule: '#2a2a2e',
+  brand: '#ffffff',
+  brandBg: '#1b1b1e',
   onBrand: '#ffffff',
   warn: '#ff8a65',
 };
@@ -30,7 +31,8 @@ export function useTheme(): Theme {
   return useColorScheme() === 'dark' ? dark : light;
 }
 
-export const serif = 'Georgia';
+/** Letra dos títulos e dos valores grandes. */
+export const display = Platform.select({ web: 'Inter, system-ui, -apple-system, sans-serif', default: undefined });
 
 /** Tira o contorno do browser nos campos (a borda do próprio campo já mostra o foco). */
 export const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {};
