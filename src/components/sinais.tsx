@@ -30,7 +30,7 @@ export function Sinais() {
   );
   const recent = useMemo(() => {
     const since = Date.now() / 1000 - RECENT_DAYS * 86400;
-    return rows.flatMap((r) => r.signals.filter((s) => s.time >= since).map((s) => ({ ...r, s }))).sort((x, y) => y.s.time - x.s.time);
+    return rows.flatMap((r) => r.signals.slice(-1).filter((s) => s.time >= since).map((s) => ({ ...r, s }))).sort((x, y) => y.s.time - x.s.time);
   }, [rows]);
 
   const tested = rows.flatMap((r) => (r.test ? [{ a: r.a, rule: r.test.rule, hold: r.test.hold }] : [])).sort((x, y) => y.rule.netPct - y.hold.netPct - (x.rule.netPct - x.hold.netPct));
@@ -67,8 +67,32 @@ export function Sinais() {
         </Card>
       ) : (
         <>
+          {tested.length ? (
+            <Card>
+              <H3>Esta regra compensa?</H3>
+              <Body>{`Rendeu mais do que comprar e manter em ${better} de ${tested.length} ativos, já com custos e imposto. Teve quedas menores em ${calmer}.`}</Body>
+              {better < tested.length / 2 ? <Body>Neste período, quem comprou e não mexeu ficou melhor na maioria dos ativos. Lê os sinais como informação, não como uma ordem para comprar ou vender.</Body> : null}
+              <View>
+                <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}>
+                  <Text style={{ flex: 1 }} />
+                  <Text style={{ width: 78, textAlign: 'right', color: t.mute, fontSize: 12, fontWeight: '600' }}>Regra</Text>
+                  <Text style={{ width: 78, textAlign: 'right', color: t.mute, fontSize: 12, fontWeight: '600' }}>Manter</Text>
+                </View>
+                {tested.map((x) => (
+                  <View key={x.a.symbol} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.rule }}>
+                    <Text style={{ flex: 1, color: t.ink, fontSize: 14 }}>{x.a.name}</Text>
+                    <Text style={{ width: 78, textAlign: 'right', color: t.ink, fontSize: 14, fontWeight: x.rule.netPct > x.hold.netPct ? '700' : '400', fontVariant: ['tabular-nums'] }}>{signedPct(x.rule.netPct, 1)}</Text>
+                    <Text style={{ width: 78, textAlign: 'right', color: t.ink, fontSize: 14, fontWeight: x.hold.netPct >= x.rule.netPct ? '700' : '400', fontVariant: ['tabular-nums'] }}>{signedPct(x.hold.netPct, 1)}</Text>
+                  </View>
+                ))}
+              </View>
+              <Body mute>Resultado líquido nos últimos 4 anos, aproximadamente. A negrito, o melhor dos dois. Experimentar várias regras e ficar com a que ganhou no passado é uma forma fácil de te enganares.</Body>
+            </Card>
+          ) : null}
+
           <Card>
             <H3>{`Mudanças nos últimos ${RECENT_DAYS} dias`}</H3>
+            {recent.length ? <Body mute>A mais recente de cada ativo.</Body> : null}
             {recent.length === 0 ? <Body mute>Nenhum ativo mudou de estado com esta regra. É normal: mudar pouco também poupa comissões.</Body> : null}
             {recent.map(({ a, s, last }) => {
               const key = signalKey(a.symbol, state.rule, s.time);
@@ -98,28 +122,6 @@ export function Sinais() {
               );
             })}
           </Card>
-
-          {tested.length ? (
-            <Card>
-              <H3>Esta regra compensa?</H3>
-              <Body>{`Rendeu mais do que comprar e manter em ${better} de ${tested.length} ativos, já com custos e imposto. Teve quedas menores em ${calmer}.`}</Body>
-              <View>
-                <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}>
-                  <Text style={{ flex: 1 }} />
-                  <Text style={{ width: 78, textAlign: 'right', color: t.mute, fontSize: 12, fontWeight: '600' }}>Regra</Text>
-                  <Text style={{ width: 78, textAlign: 'right', color: t.mute, fontSize: 12, fontWeight: '600' }}>Manter</Text>
-                </View>
-                {tested.map((x) => (
-                  <View key={x.a.symbol} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.rule }}>
-                    <Text style={{ flex: 1, color: t.ink, fontSize: 14 }}>{x.a.name}</Text>
-                    <Text style={{ width: 78, textAlign: 'right', color: t.ink, fontSize: 14, fontWeight: x.rule.netPct > x.hold.netPct ? '700' : '400', fontVariant: ['tabular-nums'] }}>{signedPct(x.rule.netPct, 1)}</Text>
-                    <Text style={{ width: 78, textAlign: 'right', color: t.ink, fontSize: 14, fontWeight: x.hold.netPct >= x.rule.netPct ? '700' : '400', fontVariant: ['tabular-nums'] }}>{signedPct(x.hold.netPct, 1)}</Text>
-                  </View>
-                ))}
-              </View>
-              <Body mute>Resultado líquido nos últimos 4 anos, aproximadamente. A negrito, o melhor dos dois. Experimentar várias regras e ficar com a que ganhou no passado é uma forma fácil de te enganares.</Body>
-            </Card>
-          ) : null}
 
           <Card>
             <H3>Estado de cada ativo</H3>
