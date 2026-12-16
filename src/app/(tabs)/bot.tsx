@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useCandleColors } from '@/components/candles';
 import { PriceLine } from '@/components/price-line';
-import { Body, Button, Card, H3, Screen } from '@/components/ui';
+import { Body, Button, Card, H3, LinkRow, Screen } from '@/components/ui';
 import { starterBots, strategyOf } from '@/lib/bot';
 import { todayIso } from '@/lib/input';
 import { cash, signedPct } from '@/lib/format';
@@ -22,19 +22,15 @@ export default function Bots() {
   const ranked = [...state.bots].sort((a, b) => result(b.id, b.capital) - result(a.id, a.capital));
   const autopilot = () => update({ bots: [...state.bots, ...starterBots(state.favorites.filter((s) => !s.startsWith('^') && s !== 'PSI20.LS'), state.orderCosts, todayIso(), Date.now())] });
   return (
-    <Screen title="Bot">
+    <Screen title="Bots">
       {!state.bots.length ? (
         <Card>
-          <H3>Piloto automático</H3>
-          <Body>Com um toque, crio três bots a concorrer entre si desde hoje, cada um com 5000 € fictícios:</Body>
-          <Body>1. ETF mundial, tudo de uma vez.</Body>
-          <Body>2. ETF mundial, um pouco todos os meses.</Body>
-          <Body>3. Os teus favoritos, a entrar e a sair com uma regra.</Body>
-          <Body mute>Compram e vendem sozinhos. Ao fim de alguns meses vês qual se portou melhor, sem teres arriscado dinheiro.</Body>
-          <Button title="Ligar o piloto automático" onPress={autopilot} />
+          <H3>Deixa três bots treinar por ti</H3>
+          <Body>Cada um recebe 5000 € de treino e investe à sua maneira, a preços reais. Daqui a uns meses vês qual se portou melhor.</Body>
+          <Button title="Ligar os 3 bots" onPress={autopilot} />
         </Card>
       ) : null}
-      {ranked.length > 1 ? <Body mute>Do que mais rendeu para o que menos rendeu.</Body> : null}
+      {ranked.length > 1 ? <Body mute>O melhor aparece primeiro.</Body> : null}
       {ranked.map((b) => {
         const r = runs?.get(b.id);
         const p = r?.points[r.points.length - 1];
@@ -60,14 +56,16 @@ export default function Bots() {
                 <PriceLine values={line} height={90} label={`Evolução de ${b.name}`} />
               </View>
             ) : null}
-            <Text style={{ color: t.ink, fontSize: 14 }}>{r?.stopped ?? (r?.next.length ? `${r.next.length === 1 ? '1 ordem' : `${r.next.length} ordens`} para a próxima abertura ›` : p ? 'Sem ordens para a próxima abertura ›' : 'À espera da primeira sessão ›')}</Text>
+            <Text style={{ color: t.ink, fontSize: 14 }}>{r?.stopped ?? (r?.next.length ? `Na próxima sessão quer fazer ${r.next.length === 1 ? '1 operação' : `${r.next.length} operações`} ›` : p ? 'Não quer mexer em nada ›' : 'À espera que a bolsa abra ›')}</Text>
           </Pressable>
         );
       })}
-      <Button ghost={!state.bots.length} title="Que estratégia rendeu mais?" onPress={() => router.push('/bot/comparar')} />
-      <Button ghost title="Criar bot" onPress={() => router.push('/bot/novo')} />
-      <Button ghost title="Ver sinais de todos os ativos" onPress={() => router.push('/sinais')} />
-      <Body mute>Os bots só usam dinheiro fictício. Nenhum envia ordens a uma corretora.</Body>
+      <View>
+        <LinkRow title="Criar o meu bot" note="Escolhes tu a estratégia e os ativos" onPress={() => router.push('/bot/novo')} />
+        <LinkRow title="Que estratégia rendeu mais?" note="Compara todas nos últimos 3 anos" onPress={() => router.push('/bot/comparar')} />
+        <LinkRow title="Sinais" note="O que cada regra faria agora em cada ativo" onPress={() => router.push('/sinais')} />
+      </View>
+      <Body mute>Os bots só usam dinheiro de treino.</Body>
     </Screen>
   );
 }

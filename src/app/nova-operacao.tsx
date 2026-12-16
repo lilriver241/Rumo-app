@@ -84,7 +84,7 @@ export default function NovaOperacao() {
       const rate = eurRate(asset.currency, daySec(iso), fx);
       if (rate == null) return setError('Ainda não tenho o câmbio para esta moeda. Tenta daqui a pouco.');
       const free = simBalance(state.simCash, state.operations.filter((o) => o.mode === 'simulada'), fx);
-      if (total * rate > free + 0.005) return setError(`Na conta simulada só tens ${cash(free, 'EUR')} e esta compra custa ${cash(total * rate, 'EUR')}.`);
+      if (total * rate > free + 0.005) return setError(`Na conta de treino só tens ${cash(free, 'EUR')} e esta compra custa ${cash(total * rate, 'EUR')}.`);
     }
     const check = positions(operations.filter((o) => o.mode === mode));
     if (check.error) return setError(`${check.error} Confirma a quantidade, a data ou se falta registar uma compra.`);
@@ -98,7 +98,7 @@ export default function NovaOperacao() {
         <Body mute>Regista aqui o que já fizeste na corretora. O Rumo não envia ordens.</Body>
         <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
           <Segmented<Operation['side']> value={side} onChange={setSide} options={[{ value: 'compra', label: 'Compra' }, { value: 'venda', label: 'Venda' }]} />
-          <Segmented<OperationMode> value={mode} onChange={setMode} options={[{ value: 'real', label: 'Real' }, { value: 'simulada', label: 'Simulada' }]} />
+          <Segmented<OperationMode> value={mode} onChange={setMode} options={[{ value: 'real', label: 'Real' }, { value: 'simulada', label: 'Treino' }]} />
         </View>
         {index ? <AssetPicker assets={index.assets.filter((a) => a.kind !== 'Índice')} value={symbol} onChange={setSymbol} first={state.favorites} /> : <Body mute>À espera das cotações…</Body>}
         <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>

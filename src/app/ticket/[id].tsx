@@ -68,7 +68,7 @@ export default function Ticket() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-      {novo ? <Text accessibilityRole="alert" style={{ color: t.brand, fontSize: 16, fontWeight: '600' }}>{sim ? `${buy ? 'Compra simulada feita' : 'Venda simulada feita'}. Já está na tua conta simulada.` : 'Operação registada na tua carteira.'}</Text> : null}
+      {novo ? <Text accessibilityRole="alert" style={{ color: t.brand, fontSize: 16, fontWeight: '600' }}>{sim ? `${buy ? 'Compra feita' : 'Venda feita'}. Já está na tua conta de treino.` : 'Operação registada na tua carteira.'}</Text> : null}
 
       <View style={{ borderWidth: 1, borderColor: t.rule, borderRadius: 16, overflow: 'hidden', backgroundColor: t.surface }}>
         <View style={{ backgroundColor: sim ? t.warn : t.brandBg, paddingVertical: 8, paddingHorizontal: 18 }}>
@@ -115,7 +115,7 @@ export default function Ticket() {
 
       <Button title="Partilhar ticket" onPress={share} />
       {msg ? <Body mute>{msg}</Body> : null}
-      {held > 0 ? <Button ghost title={sim ? 'Simular venda' : 'Registar venda'} onPress={() => (sim ? router.push({ pathname: '/simular', params: { symbol: o.symbol, side: 'venda' } }) : router.push({ pathname: '/nova-operacao', params: { symbol: o.symbol, side: 'venda', mode: o.mode } }))} /> : null}
+      {held > 0 ? <Button ghost title={sim ? 'Vender' : 'Registar venda'} onPress={() => (sim ? router.push({ pathname: '/simular', params: { symbol: o.symbol, side: 'venda' } }) : router.push({ pathname: '/nova-operacao', params: { symbol: o.symbol, side: 'venda', mode: o.mode } }))} /> : null}
       <Button ghost title="Ver carteira" onPress={() => router.dismissTo({ pathname: '/', params: { conta: o.mode } })} />
       <Button ghost title={ask ? 'Confirmar: apagar esta operação' : 'Apagar operação'} onPress={remove} />
     </ScrollView>

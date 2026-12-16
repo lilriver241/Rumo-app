@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { LineChart } from '@/components/charts';
-import { Body, Card, Chips, Disclosure, Fields, H3, NumberField } from '@/components/ui';
+import { Body, Card, Chips, Disclosure, Fields, NumberField } from '@/components/ui';
 import { eur, signedPct } from '@/lib/format';
 import { Candle } from '@/lib/market';
 import { backtest, ruleById, RULES } from '@/lib/strategy';
@@ -44,7 +44,6 @@ export function RuleTest({ candles, kind, dividends }: { candles: Candle[]; kind
   const diff = b ? b.rule.netPct - b.hold.netPct : 0;
   return (
     <Card>
-      <H3>E se tivesses seguido a regra?</H3>
       <RulePicker />
       {!b ? (
         <Body mute>Ainda não há histórico suficiente para testar (são precisos cerca de 260 dias de cotações).</Body>

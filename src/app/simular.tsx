@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import { AssetPicker } from '@/components/asset-picker';
 import { useCandleColors } from '@/components/candles';
-import { Body, Button, Card, Chips, Disclosure, Fields, H3, NumberField, Row, Segmented, Toggle } from '@/components/ui';
+import { Body, Button, Card, Chips, Disclosure, Fields, NumberField, Row, Segmented, Toggle } from '@/components/ui';
 import { parseAmount, todayIso } from '@/lib/input';
 import { cash, money, pct, signedPct } from '@/lib/format';
 import { OrderCosts, pastScenarios, simulateOrder } from '@/lib/order';
@@ -20,7 +20,7 @@ const HORIZONS = [
   { value: '365', label: '1 ano' },
 ] as const;
 
-/** Simula uma ordem com custos, mostra o que podia acontecer e cria a operação na conta simulada. Não envia ordens. */
+/** Simula uma ordem com custos, mostra o que podia acontecer e cria a operação na conta de treino. Não envia ordens. */
 export default function Simular() {
   const t = useTheme();
   const col = useCandleColors();
@@ -42,6 +42,8 @@ export default function Simular() {
   const { data: full } = useAsset(asset?.file ?? null);
   const past = useMemo(() => (full && full.symbol === symbol ? pastScenarios(full.candles, Number(horizon)) : null), [full, symbol, horizon]);
 
+  const pastYear = useMemo(() => (full && full.symbol === symbol ? pastScenarios(full.candles, 365) : null), [full, symbol]);
+
   const today = todayIso();
   const rate = asset ? eurRate(asset.currency, daySec(today), fx) : null;
   const sims = state.operations.filter((o) => o.mode === 'simulada');
@@ -58,8 +60,8 @@ export default function Simular() {
   else if (rate == null) problem = fxError ? 'Sem câmbio para esta moeda neste momento.' : 'A carregar o câmbio…';
   else if (!(amount > 0)) problem = buy ? 'Escreve quanto queres comprar.' : 'Escreve quantas unidades queres vender.';
   else if (!order) problem = whole ? 'Não chega para uma unidade inteira.' : 'O valor não chega para pagar a comissão.';
-  else if (buy && order.totalEur > free + 0.005) problem = `Na conta simulada só tens ${cash(free, 'EUR')}.`;
-  else if (!buy && order.quantity > (held?.quantity ?? 0) + 1e-9) problem = held?.quantity ? `Só tens ${quantityText(held.quantity)} na conta simulada.` : 'Ainda não tens este ativo na conta simulada.';
+  else if (buy && order.totalEur > free + 0.005) problem = `Na conta de treino só tens ${cash(free, 'EUR')}.`;
+  else if (!buy && order.quantity > (held?.quantity ?? 0) + 1e-9) problem = held?.quantity ? `Só tens ${quantityText(held.quantity)} na conta de treino.` : 'Ainda não tens este ativo na conta de treino.';
   else if (!buy && order.total <= 0) problem = 'Os custos são maiores do que o valor da venda.';
 
   useEffect(() => {
@@ -109,7 +111,7 @@ export default function Simular() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-      <Body mute>{`Dinheiro fictício, preços reais. Tens ${cash(free, 'EUR')} na conta simulada.`}</Body>
+      <Body mute>{`Dinheiro fictício, preços reais. Tens ${cash(free, 'EUR')} na conta de treino.`}</Body>
       <Segmented<Operation['side']> value={side} onChange={changeSide} options={[{ value: 'compra', label: 'Comprar' }, { value: 'venda', label: 'Vender' }]} />
       <AssetPicker
         assets={tradable}
@@ -131,12 +133,20 @@ export default function Simular() {
           <Text style={{ fontFamily: display, fontWeight: '700', fontSize: buy && by === 'valor' ? 30 : 18, color: t.mute }}>{buy && by === 'valor' ? '€' : 'un.'}</Text>
         </View>
         {buy && by === 'valor' ? <Body mute>Custos já incluídos neste valor.</Body> : null}
-        {buy && asset?.kind !== 'Cripto' ? <Toggle label="Só unidades inteiras (algumas corretoras não deixam comprar frações)" value={wholeChoice} onChange={setWhole} /> : null}
       </Card>
 
       {order && asset && rate ? (
-        <Card>
-          <H3>{buy ? 'O que compravas' : 'O que recebias'}</H3>
+        <View style={{ gap: 4 }}>
+          <Body>{`${buy ? 'Compras' : 'Vendes'} ${quantityText(+order.quantity.toFixed(4))} ${asset.name} e ${buy ? 'pagas' : 'recebes'} ${cash(order.totalEur, 'EUR')}. Custos: ${cash(order.fees * rate, 'EUR')}.`}</Body>
+          {buy && pastYear ? <Body mute>{`Num ano mau, isto passava a valer cerca de ${cash(value * (1 + pastYear.bad / 100), 'EUR')}. No pior dos últimos 5 anos, ${cash(value * (1 + pastYear.worst / 100), 'EUR')}.`}</Body> : null}
+        </View>
+      ) : null}
+
+      {problem ? <Text accessibilityRole="alert" style={{ color: asset ? t.warn : t.mute, fontSize: 14 }}>{problem}</Text> : <Button title={buy ? 'Comprar com dinheiro de treino' : 'Vender na conta de treino'} onPress={confirm} />}
+
+      <View>
+      {order && asset && rate ? (
+        <Disclosure title="Custos ao pormenor">
           <Row left="Quantidade" right={quantityText(order.quantity)} />
           <Row left={buy ? 'Preço de compra' : 'Preço de venda'} right={money(order.execPrice, asset.currency)} />
           <Row left="Comissão" right={cash(order.commission * rate, 'EUR')} />
@@ -144,6 +154,7 @@ export default function Simular() {
           <Row left={buy ? 'Total a pagar' : 'Total a receber'} right={cash(order.totalEur, 'EUR')} strong />
           {buy ? <Body mute>{`Para recuperares os custos de comprar e vender, o preço tem de subir ${pct(order.breakEvenPct, 2)}.`}</Body> : null}
           {!buy && held?.quantity ? <Body mute>{`Ganho face ao teu preço médio: ${cash(order.total - held.avgPrice * order.quantity, asset.currency)}, antes de imposto.`}</Body> : null}
+          {buy && asset?.kind !== 'Cripto' ? <Toggle label="Só unidades inteiras (algumas corretoras não deixam comprar frações)" value={wholeChoice} onChange={setWhole} /> : null}
           <Disclosure title="Custos da tua corretora">
             <Fields>
               <NumberField label="Comissão fixa" suffix="€" value={state.orderCosts.commission} onChange={(v) => setCost({ commission: Math.max(0, v) })} />
@@ -153,12 +164,11 @@ export default function Simular() {
             </Fields>
             <Body mute>Estes valores são hipóteses. Troca-os pelos do preçário da tua corretora.</Body>
           </Disclosure>
-        </Card>
+        </Disclosure>
       ) : null}
 
       {buy && order && asset ? (
-        <Card>
-          <H3>E depois?</H3>
+        <Disclosure title="O que podia acontecer depois">
           <Chips options={HORIZONS} value={horizon} onChange={setHorizon} />
           {past ? (
             <>
@@ -175,10 +185,10 @@ export default function Simular() {
           ) : (
             <Body mute>{full ? 'Não há histórico suficiente para este prazo.' : 'A carregar o histórico…'}</Body>
           )}
-        </Card>
+        </Disclosure>
       ) : null}
 
-      {problem ? <Text accessibilityRole="alert" style={{ color: asset ? t.warn : t.mute, fontSize: 14 }}>{problem}</Text> : <Button title={buy ? 'Confirmar compra simulada' : 'Confirmar venda simulada'} onPress={confirm} />}
+      </View>
       <Body mute>{`${asset && quotes[asset.symbol] ? `Preço ao vivo (${quotes[asset.symbol].source})` : `Preço recolhido a ${new Date(index.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}. O Rumo não envia ordens a nenhuma corretora.`}</Body>
     </ScrollView>
   );

@@ -11,7 +11,7 @@ function Navigator() {
     <Stack screenOptions={{ headerShadowVisible: false, headerTintColor: t.brand, headerStyle: { backgroundColor: t.bg }, headerTitleStyle: { color: t.ink }, contentStyle: { backgroundColor: t.bg } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="nova-operacao" options={{ presentation: 'modal', title: 'Registar operação' }} />
-      <Stack.Screen name="simular" options={{ title: 'Simular ordem' }} />
+      <Stack.Screen name="simular" options={{ title: 'Comprar ou vender' }} />
       <Stack.Screen name="ticket/[id]" options={{ title: 'Ticket' }} />
       <Stack.Screen name="definicoes" options={{ title: 'Definições' }} />
       <Stack.Screen name="ao-vivo" options={{ title: 'Preços ao vivo' }} />

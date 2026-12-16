@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { RichText } from '@/components/rich';
-import { Body, Button, Card, Chips, H3 } from '@/components/ui';
+import { Body, Button, Card, H3, LinkRow } from '@/components/ui';
 import { aiErrorMessage, askClaude, ChatMessage, promptToPaste } from '@/lib/ai';
 import { copyText } from '@/state/backup-file';
 import { useApiKey } from '@/state/secrets';
@@ -14,13 +14,12 @@ type Turn = { role: 'user' | 'assistant'; text: string };
  * Conversa com a IA. `firstMessage` junta à primeira pergunta o contexto (dados do ativo, artigo, metas).
  */
 export function AiChat({
-  title = 'Assistente de IA',
+  title = 'Pergunta à IA',
   startLabel,
   startQuestion,
   quick,
   firstMessage,
   placeholder,
-  intro,
 }: {
   title?: string;
   startLabel?: string;
@@ -28,7 +27,6 @@ export function AiChat({
   quick: string[];
   firstMessage: (question: string) => string;
   placeholder: string;
-  intro: string;
 }) {
   const t = useTheme();
   const { key } = useApiKey();
@@ -37,8 +35,7 @@ export function AiChat({
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const questions = startQuestion ? [startQuestion, ...quick] : quick;
-  const [chosen, setChosen] = useState(questions[0]);
-  const [copied, setCopied] = useState<'sim' | 'falhou' | null>(null);
+  const [copied, setCopied] = useState<{ q: string; ok: boolean } | null>(null);
   const abort = useRef<AbortController | null>(null);
 
   const send = async (question: string) => {
@@ -66,16 +63,24 @@ export function AiChat({
       <H3>{title}</H3>
       {!key ? (
         <>
-          <Body>Escolhe a pergunta, copia-a com os teus dados e cola-a no Claude. É grátis e não precisa de chave.</Body>
-          <Chips options={questions.map((q) => ({ value: q, label: q }))} value={chosen} onChange={(q) => { setChosen(q); setCopied(null); }} />
-          <Button title={copied === 'sim' ? 'Copiado' : 'Copiar para o Claude'} onPress={async () => setCopied((await copyText(promptToPaste(firstMessage(chosen)))) ? 'sim' : 'falhou')} />
-          {copied === 'sim' ? <Button ghost title="Abrir o Claude" onPress={() => Linking.openURL('https://claude.ai/new')} /> : null}
-          {copied === 'falhou' ? <Body mute>O browser não deixou copiar. Tenta outra vez.</Body> : null}
-          <Body mute>O texto inclui as tuas posições e os teus bots, para a resposta ter isso em conta. Podes apagar essa parte antes de enviar.</Body>
-          <Body mute>{intro}</Body>
-          <Pressable onPress={() => router.push('/ia')} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ color: t.brand, fontWeight: '600' }}>Configurar IA ›</Text>
-          </Pressable>
+          <View>
+            {questions.map((q) => (
+              <View key={q}>
+                <LinkRow title={q} onPress={async () => setCopied({ q, ok: await copyText(promptToPaste(firstMessage(q))) })} />
+                {copied?.q !== q ? null : copied.ok ? (
+                  <View accessibilityRole="alert" style={{ backgroundColor: t.surface, borderRadius: 16, padding: 16, gap: 10, marginBottom: 12 }}>
+                    <Text style={{ color: t.ink, fontSize: 16, fontWeight: '700' }}>Pergunta copiada</Text>
+                    <Body>Abre o Claude, toca na caixa de texto, escolhe Colar e envia.</Body>
+                    <Button title="Abrir o Claude" onPress={() => Linking.openURL('https://claude.ai/new')} />
+                  </View>
+                ) : (
+                  <Body>O telemóvel não deixou copiar. Toca outra vez na pergunta.</Body>
+                )}
+              </View>
+            ))}
+          </View>
+          <Body mute>É grátis. O texto leva as tuas posições e os teus bots; podes apagá-los antes de enviar.</Body>
+          <LinkRow title="Receber a resposta aqui, sem copiar" note="Precisa de uma chave paga da Anthropic" onPress={() => router.push('/ia')} />
         </>
       ) : (
         <>

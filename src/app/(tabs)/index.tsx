@@ -6,11 +6,12 @@ import { AssetRow, ListRow, openAsset } from '@/components/asset-row';
 import { useCandleColors } from '@/components/candles';
 import { SettingsIcon } from '@/components/icons';
 import { PriceLine } from '@/components/price-line';
-import { Body, Button, Card, Chips, Disclosure, H3, Row, Segmented } from '@/components/ui';
+import { Body, Button, Card, Chips, Disclosure, H3, LinkRow, Row, Segmented } from '@/components/ui';
 import { cash, signedPct } from '@/lib/format';
 import { todayIso } from '@/lib/input';
 import { daySec, eurRate, eurReport, history, OperationMode, periodGain, positions, Serie, simBalance } from '@/lib/portfolio';
 import { quantityText } from '@/lib/ticket';
+import { useBotRuns } from '@/state/bots';
 import { useLive } from '@/state/live';
 import { useAllAssets, useFx, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
@@ -63,10 +64,12 @@ export default function Carteira() {
   const curve = r && base.length ? [...base.slice(0, -1), { ...base[base.length - 1], value: r.value }] : base;
   const live = ops.some((o) => quotes[o.symbol]);
 
+  const runs = useBotRuns(state.bots);
+  const started = state.bots.length > 0 && ops.length > 0 && state.lastBackup != null;
   const balance = simBalance(state.simCash, ops, fx);
   const total = (r?.value ?? 0) + (sim ? balance : 0);
   const shown = period === '0' ? curve : curve.slice(-Number(period) - 1);
-  // na conta simulada o dinheiro parado faz parte do total; na real só há registo do que foi investido
+  // na conta de treino o dinheiro parado faz parte do total; na real só há registo do que foi investido
   const line = shown.map((p) => (sim ? state.simCash - p.invested + p.value : p.value));
   const upTo = scrub == null ? shown : shown.slice(0, scrub + 1);
   // desde o início, o ponto de partida é antes da primeira compra: assim os custos desse dia também contam
@@ -83,14 +86,15 @@ export default function Carteira() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 24, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Segmented<OperationMode> value={mode} onChange={(account) => update({ account })} options={[{ value: 'simulada', label: 'Simulada' }, { value: 'real', label: 'Real' }]} />
-          <Pressable onPress={() => router.push('/definicoes')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <SettingsIcon color={t.ink} />
+          <Segmented<OperationMode> value={mode} onChange={(account) => update({ account })} options={[{ value: 'simulada', label: 'Treino' }, { value: 'real', label: 'Real' }]} />
+          <Pressable onPress={() => router.push('/definicoes')} accessibilityRole="button" accessibilityLabel="Definições" hitSlop={8} style={{ flexDirection: 'row', gap: 6, minHeight: 44, alignItems: 'center' }}>
+            <SettingsIcon color={t.ink} size={20} />
+            <Text style={{ color: t.ink, fontSize: 14, fontWeight: '600' }}>Definições</Text>
           </Pressable>
         </View>
 
         <View>
-          <Text style={{ color: t.mute, fontSize: 14 }}>{point ? new Date(point.day * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${live ? '● Ao vivo · ' : ''}${sim ? 'Conta simulada, sem dinheiro real' : 'O que registaste da tua corretora'}`}</Text>
+          <Text style={{ color: t.mute, fontSize: 14 }}>{point ? new Date(point.day * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${live ? '● Ao vivo · ' : ''}${sim ? 'Dinheiro de treino, nada é real' : 'O que registaste da tua corretora'}`}</Text>
           <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: display, fontWeight: '700', fontSize: 42, lineHeight: 50, letterSpacing: -1.2, fontVariant: ['tabular-nums'] }}>{ready ? cash(point ? line[scrub!] : total, 'EUR') : '…'}</Text>
           {shown.length > 1 ? <Text style={{ color: g.gain >= 0 ? col.up : col.down, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{`${gainText(g.gain)}${g.pct == null ? '' : ` (${signedPct(g.pct)})`}`}</Text> : null}
         </View>
@@ -111,11 +115,35 @@ export default function Carteira() {
         ) : null}
         {!index && !error ? <ActivityIndicator color={t.ink} /> : null}
 
-        {ready && !ops.length ? (
+        {sim && !started ? (
           <Card>
-            <H3>{sim ? 'Faz a tua primeira compra simulada' : 'Regista o que já compraste'}</H3>
-            <Body>{sim ? `Tens ${cash(state.simCash, 'EUR')} fictícios para investir a preços reais.` : 'Escreve as operações que fizeste na corretora para veres aqui o valor, o ganho e o imposto estimado.'}</Body>
-            <Button title={sim ? 'Simular compra' : 'Registar operação'} onPress={() => (sim ? router.push('/simular') : router.push({ pathname: '/nova-operacao', params: { mode } }))} />
+            <H3>Começa por aqui</H3>
+            <View>
+              <LinkRow done={state.bots.length > 0} title="Liga os bots" note="Investem sozinhos com dinheiro de treino" onPress={() => router.push('/bot')} />
+              <LinkRow done={ops.length > 0} title="Faz uma compra de treino" note={`Tens ${cash(state.simCash, 'EUR')} para gastar, a preços reais`} onPress={() => router.push('/simular')} />
+              <LinkRow done={state.lastBackup != null} title="Guarda uma cópia" note="Para não perderes nada se trocares de telemóvel" onPress={() => router.push('/copia')} />
+            </View>
+          </Card>
+        ) : null}
+
+        {sim && state.bots.length ? (
+          <Card>
+            <H3>Os teus bots</H3>
+            <View>
+              {state.bots.map((b) => {
+                const p = runs?.get(b.id)?.points.at(-1);
+                const v = p?.value ?? b.capital;
+                return <LinkRow key={b.id} title={b.name} note={`${cash(v, 'EUR')}${p ? ` · ${signedPct((v / b.capital - 1) * 100, 1)}` : ' · à espera que a bolsa abra'}`} onPress={() => router.push({ pathname: '/bot/[id]', params: { id: b.id } })} />;
+              })}
+            </View>
+          </Card>
+        ) : null}
+
+        {ready && !ops.length && !sim ? (
+          <Card>
+            <H3>Regista o que já compraste</H3>
+            <Body>Escreve as operações que fizeste na corretora para veres aqui o valor, o ganho e o imposto estimado.</Body>
+            <Button title="Registar operação" onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
           </Card>
         ) : null}
 
@@ -167,10 +195,9 @@ export default function Carteira() {
               ))}
             </View>
             {recent.length > 5 && !all ? <Button ghost title={`Ver todas (${recent.length})`} onPress={() => setAll(true)} /> : null}
-            <Button ghost title={sim ? 'Registar uma operação passada' : 'Registar operação'} onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
+            <LinkRow title="Registar uma operação passada" onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
           </Card>
         ) : null}
-        <Button ghost title="Definições e cópia de segurança" onPress={() => router.push('/definicoes')} />
       </ScrollView>
     </SafeAreaView>
   );

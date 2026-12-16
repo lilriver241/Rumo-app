@@ -108,7 +108,7 @@ export default function Sinais() {
                 <View key={key} style={{ borderTopWidth: 1, borderTopColor: t.rule, paddingVertical: 12, gap: 8 }}>
                   <View>
                     <Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{a.name}</Text>
-                    <Text style={{ color: inn ? col.up : col.down, fontSize: 14, fontWeight: '600' }}>{`${inn ? '▲ Passou a dentro' : '▼ Passou a fora'} a ${day(s.time)}, a ${money(s.price, a.currency)}`}</Text>
+                    <Text style={{ color: inn ? col.up : col.down, fontSize: 14, fontWeight: '600' }}>{`${inn ? '▲ Entrou' : '▼ Saiu'} a ${day(s.time)}, a ${money(s.price, a.currency)}`}</Text>
                     <Text style={{ color: t.mute, fontSize: 13 }}>{`Desde então: ${signedPct((last[4] / s.price - 1) * 100, 1)}`}</Text>
                   </View>
                   {a.kind === 'Índice' ? null : done ? (

@@ -129,16 +129,14 @@ export default function Ativo() {
                 <CandleChart candles={view.candles} ma1={view.ma1} ma2={view.ma2} rsi={view.rsi} maLabels={view.labels} format={fmt} signals={marks} />
               )}
               {mode === 'tv' ? null : <Chips options={RANGES.map((r) => ({ value: r, label: r }))} value={range} onChange={setRange} />}
-              <Chips options={[{ value: 'linha', label: 'Linha' }, { value: 'velas', label: 'Velas e sinais' }, { value: 'tv', label: 'TradingView' }] as const} value={mode} onChange={(m) => { setMode(m); setScrub(null); }} />
-              {mode === 'velas' ? <Body mute>{`▲ a regra "${rule.label}" passou a dentro, ▼ passou a fora. Linhas amarela e azul: médias móveis.`}</Body> : null}
+              <Chips options={[{ value: 'linha', label: 'Simples' }, { value: 'velas', label: 'Detalhado' }, { value: 'tv', label: 'TradingView' }] as const} value={mode} onChange={(m) => { setMode(m); setScrub(null); }} />
+              {mode === 'velas' ? <Body mute>{`▲ a regra "${rule.label}" mandou entrar, ▼ mandou sair. Linhas amarela e azul: médias móveis.`}</Body> : null}
               <Body mute>{quote && quote.price === now ? `● Ao vivo, ${quote.source}, ${new Date(quote.time).toLocaleTimeString('pt-PT')}. O gráfico de velas usa fechos diários.` : priceLabel(data)}</Body>
             </View>
 
-            {mode === 'tv' ? null : <Button ghost title="Ver no TradingView" onPress={() => router.push({ pathname: '/tradingview', params: { symbol: data.symbol } })} />}
-
             {held ? (
               <Card>
-                <H3>{sim ? 'A tua posição simulada' : 'A tua posição'}</H3>
+                <H3>{sim ? 'A tua posição de treino' : 'A tua posição'}</H3>
                 <Row left="Valor" right={cash(held.quantity * now, held.currency)} strong />
                 <Row left="Ganho" right={`${signedPct((now / held.avgPrice - 1) * 100)} (${held.quantity * now >= held.cost ? '+' : '−'}${cash(Math.abs(held.quantity * now - held.cost), held.currency)})`} />
                 <Row left="Unidades" right={quantityText(held.quantity)} />
@@ -147,27 +145,32 @@ export default function Ativo() {
             ) : null}
 
             <Card>
-              <H3>Números</H3>
-              <Row left="Desde o fecho anterior" right={signedPct(summary?.prevClose ? (now / summary.prevClose - 1) * 100 : stats.change1d)} />
-              <Row left="Último ano" right={signedPct(stats.change1y, 1)} />
-              <Row left="Crescimento médio por ano" right={signedPct(stats.cagr, 1)} />
-              <Row left="Maior queda em 5 anos" right={signedPct(stats.maxDrawdown5y, 1)} />
-              <Row left="Mínimo e máximo de 52 semanas" right={`${fmt(stats.low52)} – ${fmt(stats.high52)}`} />
-              <Disclosure title="Mais números">
-                <Row left="Volatilidade (1 ano)" right={pct(stats.volatility1y)} />
-                <Row left="RSI 14" right={stats.rsi14 == null ? '—' : `${stats.rsi14.toFixed(0)} ${stats.rsi14 > 70 ? '(esticado)' : stats.rsi14 < 30 ? '(muito vendido)' : '(neutro)'}`} />
-                <Row left="Tendência (médias 50 e 200 dias)" right={stats.trend} />
-              </Disclosure>
+              <H3>Em poucas palavras</H3>
+              {stats.change1y != null ? <Body>{`No último ano ${stats.change1y >= 0 ? 'subiu' : 'desceu'} ${pct(Math.abs(stats.change1y), 0)}. Quem tinha 1000 € ficou com cerca de ${`${Math.round(1000 * (1 + stats.change1y / 100))} €`}.`}</Body> : null}
+              <Body>{`A pior queda em 5 anos foi de ${pct(Math.abs(stats.maxDrawdown5y), 0)}: 1000 € chegaram a valer ${`${Math.round(1000 * (1 + stats.maxDrawdown5y / 100))} €`}. Pode voltar a acontecer, ou ser pior.`}</Body>
+              {data.currency !== 'EUR' ? <Body mute>Contas na moeda do ativo, sem o efeito do câmbio.</Body> : null}
             </Card>
 
-            <RuleTest candles={closed} kind={data.kind} dividends={data.dividends} />
+            <View>
+              <Disclosure title="Todos os números">
+                <Row left="Desde o fecho anterior" right={signedPct(summary?.prevClose ? (now / summary.prevClose - 1) * 100 : stats.change1d)} />
+                <Row left="Crescimento médio por ano" right={signedPct(stats.cagr, 1)} />
+                <Row left="Preço mais baixo em 1 ano" right={fmt(stats.low52)} />
+                <Row left="Preço mais alto em 1 ano" right={fmt(stats.high52)} />
+                <Row left="Volatilidade (o que costuma oscilar num ano)" right={pct(stats.volatility1y)} />
+                <Row left="RSI (abaixo de 30, caiu muito; acima de 70, subiu muito)" right={stats.rsi14 == null ? '—' : stats.rsi14.toFixed(0)} />
+                <Row left="Tendência" right={stats.trend} />
+              </Disclosure>
+              <Disclosure title="E se tivesses seguido uma regra?">
+                <RuleTest candles={closed} kind={data.kind} dividends={data.dividends} />
+              </Disclosure>
+            </View>
 
             <AiChat
               startLabel="Analisar com IA"
               startQuestion="Analisa este ativo para mim."
               quick={QUICK}
               placeholder="Pergunta o que quiseres sobre este ativo"
-              intro="Com uma chave da Anthropic, a análise aparece aqui, com notícias recentes."
               firstMessage={(q) => `Dados do ativo (fecho diário):\n${describeForAI(data, data.candles)}\n${ruleText}\n\nContexto da pessoa:\n${userContext()}\n\nPedido: ${q}`}
             />
           </>
@@ -186,7 +189,7 @@ export default function Ativo() {
               <Button title={sim ? 'Comprar' : 'Registar compra'} onPress={() => trade('compra')} />
             </View>
           </View>
-          <Text style={{ color: t.mute, fontSize: 12, textAlign: 'center' }}>{sim ? 'Conta simulada, sem dinheiro real' : 'Só regista. A ordem dás tu na corretora.'}</Text>
+          <Text style={{ color: t.mute, fontSize: 12, textAlign: 'center' }}>{sim ? 'Dinheiro de treino, nada é real' : 'Só regista. A ordem dás tu na corretora.'}</Text>
         </View>
       ) : null}
     </View>

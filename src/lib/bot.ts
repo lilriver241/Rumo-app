@@ -127,8 +127,8 @@ export function runBot(bot: Bot, all: AssetData[], fx: Serie): BotRun {
     if (bot.strategy === 'mensal') return x.monthsDone < MONTHS && x.lastMonth !== month(d) && !x.blocked ? { side: 'compra', reason: `Compra mensal ${x.monthsDone + 1} de ${MONTHS}` } : null;
     const inside = i >= 0 ? x.state![i] : null;
     if (inside === false) x.blocked = false;
-    if (x.qty && inside === false) return { side: 'venda', reason: 'A regra passou a fora' };
-    if (!x.qty && inside === true && !x.blocked) return { side: 'compra', reason: 'A regra está dentro' };
+    if (x.qty && inside === false) return { side: 'venda', reason: 'A regra mandou sair' };
+    if (!x.qty && inside === true && !x.blocked) return { side: 'compra', reason: 'A regra mandou entrar' };
     return null;
   };
   const budget = (d: number) => (bot.strategy === 'mensal' ? bot.capital / n / MONTHS : equity(d) / n);

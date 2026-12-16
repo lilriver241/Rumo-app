@@ -19,7 +19,7 @@ export interface AppState {
   operations: Operation[];
   /** Bots simulados, cada um com o seu dinheiro fictício. */
   bots: Bot[];
-  /** Dinheiro fictício com que começa a conta simulada (€). */
+  /** Dinheiro fictício com que começa a conta de treino (€). */
   simCash: number;
   /** Custos da corretora usados no simulador. */
   orderCosts: OrderCosts;

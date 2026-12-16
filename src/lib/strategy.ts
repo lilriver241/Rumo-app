@@ -6,18 +6,18 @@ import { DIVIDEND_TAX, TaxYear } from './tax';
 export const RULES = [
   {
     id: 'cruzamento',
-    label: 'Médias 50/200',
-    about: 'Está dentro quando a média de 50 dias está acima da de 200. Muda poucas vezes.',
+    label: 'Tendência lenta',
+    about: 'Compra quando o preço anda a subir há meses e vende quando passa meses a descer. Mexe pouco. (Média de 50 dias acima da de 200.)',
   },
   {
     id: 'mm200',
-    label: 'Preço e média 200',
-    about: 'Está dentro quando o fecho está acima da média de 200 dias. Reage mais depressa, mas engana-se mais vezes.',
+    label: 'Tendência rápida',
+    about: 'Compra quando o preço passa acima da sua média dos últimos 10 meses e vende quando desce abaixo. Mexe mais vezes e paga mais custos. (Média de 200 dias.)',
   },
   {
     id: 'rsi',
-    label: 'RSI 30/70',
-    about: 'Entra quando o RSI desce abaixo de 30 (muito vendido) e sai quando passa de 70 (esticado).',
+    label: 'Comprar nas quedas',
+    about: 'Compra depois de uma queda forte e vende depois de uma subida forte. (RSI abaixo de 30 e acima de 70.)',
   },
 ] as const;
 export type RuleId = (typeof RULES)[number]['id'];

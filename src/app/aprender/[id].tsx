@@ -43,7 +43,6 @@ export default function Artigo() {
           title="Dúvidas? Pergunta à IA"
           quick={a.questions}
           placeholder="Pergunta sobre este tema"
-          intro="Liga a IA com a tua chave da Anthropic para fazeres perguntas sobre este tema, com a tua carteira em conta."
           firstMessage={(q) => `A pessoa está a ler este artigo da app:\n"${a.title}"\n${a.body}\n\nContexto da pessoa:\n${userContext()}\n\nPergunta: ${q}\n\nResponde à pergunta (não analises um ativo), com os números da pessoa quando ajudar.`}
         />
         {next ? (

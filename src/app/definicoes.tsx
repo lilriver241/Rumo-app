@@ -55,14 +55,14 @@ export default function Definicoes() {
       </Card>
 
       <Card>
-        <H3>Conta simulada</H3>
+        <H3>Conta de treino</H3>
         <Fields>
           <NumberField label="Dinheiro inicial" suffix="€" value={state.simCash} onChange={(v) => update({ simCash: Math.max(0, v) })} />
         </Fields>
         {sims ? (
           <Button
             ghost
-            title={ask === 'conta' ? `Confirmar: apagar ${sims} ${sims === 1 ? 'operação simulada' : 'operações simuladas'}` : 'Recomeçar do zero'}
+            title={ask === 'conta' ? `Confirmar: apagar ${sims} ${sims === 1 ? 'operação de treino' : 'operações de treino'}` : 'Recomeçar do zero'}
             onPress={() => {
               if (ask !== 'conta') return setAsk('conta');
               setAsk(null);

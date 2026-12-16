@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { SearchField } from '@/components/asset-picker';
 import { AssetRow, Badge, dayChange, openAsset } from '@/components/asset-row';
 import { useCandleColors } from '@/components/candles';
-import { Body, Button, Card, Chips, H3, Screen } from '@/components/ui';
+import { Body, Button, Card, Chips, H3, LinkRow, Screen } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
 import { AssetSummary, searchAssets } from '@/lib/market';
 import { useLive } from '@/state/live';
@@ -64,7 +64,7 @@ export default function Mercados() {
         </Card>
       ) : null}
       {!data && !error ? <ActivityIndicator color={t.ink} /> : null}
-      {!q.trim() ? <Button ghost title="Abrir gráficos do TradingView" onPress={() => router.push('/tradingview')} /> : null}
+      {!q.trim() ? <LinkRow title="Gráficos do TradingView" onPress={() => router.push('/tradingview')} /> : null}
       {data && kind === 'tudo' && !q.trim() ? (
         <Card>
           <H3>Maiores variações na última sessão</H3>

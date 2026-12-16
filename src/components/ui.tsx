@@ -180,6 +180,25 @@ export function Segmented<T extends string>({ options, value, onChange, compact 
   );
 }
 
+/** Linha que leva a outro ecrã. Para o que é secundário, em vez de mais um botão grande. */
+export function LinkRow({ title, note, onPress, done }: { title: string; note?: string; onPress: () => void; done?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}${done ? ', feito' : ''}`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.rule, opacity: pressed ? 0.6 : 1 })}>
+      {done != null ? (
+        <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: done ? t.ink : t.mute, backgroundColor: done ? t.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+          {done ? <Text style={{ color: t.bg, fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
+        </View>
+      ) : null}
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: done ? t.mute : t.ink, fontSize: 16, fontWeight: '600' }}>{title}</Text>
+        {note && !done ? <Text style={{ color: t.mute, fontSize: 13, lineHeight: 18 }}>{note}</Text> : null}
+      </View>
+      {done ? null : <Text style={{ color: t.mute, fontSize: 20 }}>›</Text>}
+    </Pressable>
+  );
+}
+
 /** `onSurface`: botão secundário em cima de um cartão cinzento. */
 export function Button({ title, onPress, ghost, onSurface }: { title: string; onPress: () => void; ghost?: boolean; onSurface?: boolean }) {
   const t = useTheme();
