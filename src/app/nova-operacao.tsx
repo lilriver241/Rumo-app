@@ -40,12 +40,12 @@ const isRealDate = (iso: string) => {
 export default function NovaOperacao() {
   const t = useTheme();
   const { state, update } = useStore();
-  const params = useLocalSearchParams<{ symbol?: string; side?: string; mode?: string; signal?: string }>();
+  const params = useLocalSearchParams<{ symbol?: string; side?: string; mode?: string; signal?: string; qty?: string }>();
   const { data: index } = useMarketIndex();
   const [symbol, setSymbol] = useState<string | null>(params.symbol ?? null);
   const [side, setSide] = useState<Operation['side']>(params.side === 'venda' ? 'venda' : 'compra');
   const [mode, setMode] = useState<OperationMode>(params.mode === 'simulada' ? 'simulada' : 'real');
-  const [qty, setQty] = useState('');
+  const [qty, setQty] = useState(params.qty ? params.qty.replace('.', ',') : '');
   const [price, setPrice] = useState('');
   const [fees, setFees] = useState('');
   const [date, setDate] = useState(todayIso().split('-').reverse().join('/'));

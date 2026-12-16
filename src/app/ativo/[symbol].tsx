@@ -8,13 +8,15 @@ import { CandleChart, useCandleColors } from '@/components/candles';
 import { StarIcon } from '@/components/icons';
 import { PriceLine } from '@/components/price-line';
 import { RuleTest } from '@/components/rule-test';
+import { TradingView } from '@/components/tradingview';
 import { Body, Button, Card, Chips, Disclosure, H3, Row } from '@/components/ui';
 import { cash, money, pct, signedPct } from '@/lib/format';
 import { AssetData, assetStats, describeForAI, Range, RANGES, rsi, sliceRange, sma, toWeekly } from '@/lib/market';
 import { positions } from '@/lib/portfolio';
 import { closedCandles, ruleById, ruleState, signals } from '@/lib/strategy';
 import { quantityText } from '@/lib/ticket';
-import { useAsset } from '@/state/market';
+import { useAsset, useMarketIndex } from '@/state/market';
+import { useLive } from '@/state/live';
 import { useStore } from '@/state/store';
 import { useUserContext } from '@/state/user-context';
 import { display, useTheme } from '@/theme';
@@ -37,7 +39,7 @@ export default function Ativo() {
   const { symbol } = useLocalSearchParams<{ symbol: string }>();
   const { data, error, loading } = useAsset(`${String(symbol).replace(/[^A-Za-z0-9.-]/g, '_')}.json`);
   const [range, setRange] = useState<Range>('6M');
-  const [mode, setMode] = useState<'linha' | 'velas'>('linha');
+  const [mode, setMode] = useState<'linha' | 'velas' | 'tv'>('linha');
   const [scrub, setScrub] = useState<number | null>(null);
 
   const view = useMemo(() => {
@@ -71,8 +73,14 @@ export default function Ativo() {
   const trade = (side: 'compra' | 'venda') =>
     sim ? router.push({ pathname: '/simular', params: { symbol, side } }) : router.push({ pathname: '/nova-operacao', params: { symbol, side, mode: 'real' } });
 
+  const { quotes } = useLive();
+  const { data: index } = useMarketIndex();
+  const summary = index?.assets.find((a) => a.symbol === symbol);
+  const quote = quotes[String(symbol)];
+  const now = summary?.last ?? stats?.last ?? 0;
+  const line = view ? [...view.closes.slice(0, -1), now] : [];
   const at = scrub != null && view ? view.candles[scrub] : null;
-  const price = at ? at[4] : (stats?.last ?? 0);
+  const price = at && scrub !== line.length - 1 ? at[4] : now;
   const start = view?.closes[0] ?? 0;
   const change = start ? (price / start - 1) * 100 : 0;
 
@@ -114,21 +122,23 @@ export default function Ativo() {
 
             <View style={{ gap: 12 }}>
               {mode === 'linha' ? (
-                <PriceLine values={view.closes} onScrub={setScrub} height={240} label={`Preço de ${data.name}, ${signedPct(change)} no período`} />
+                <PriceLine values={line} onScrub={setScrub} height={240} label={`Preço de ${data.name}, ${signedPct(change)} no período`} />
+              ) : mode === 'tv' ? (
+                <TradingView symbol={data.symbol} />
               ) : (
                 <CandleChart candles={view.candles} ma1={view.ma1} ma2={view.ma2} rsi={view.rsi} maLabels={view.labels} format={fmt} signals={marks} />
               )}
-              <Chips options={RANGES.map((r) => ({ value: r, label: r }))} value={range} onChange={setRange} />
-              <Chips options={[{ value: 'linha', label: 'Linha' }, { value: 'velas', label: 'Velas e sinais' }] as const} value={mode} onChange={(m) => { setMode(m); setScrub(null); }} />
+              {mode === 'tv' ? null : <Chips options={RANGES.map((r) => ({ value: r, label: r }))} value={range} onChange={setRange} />}
+              <Chips options={[{ value: 'linha', label: 'Linha' }, { value: 'velas', label: 'Velas e sinais' }, { value: 'tv', label: 'TradingView' }] as const} value={mode} onChange={(m) => { setMode(m); setScrub(null); }} />
               {mode === 'velas' ? <Body mute>{`▲ a regra "${rule.label}" passou a dentro, ▼ passou a fora. Linhas amarela e azul: médias móveis.`}</Body> : null}
-              <Body mute>{priceLabel(data)}</Body>
+              <Body mute>{quote && quote.price === now ? `● Ao vivo, ${quote.source}, ${new Date(quote.time).toLocaleTimeString('pt-PT')}. O gráfico de velas usa fechos diários.` : priceLabel(data)}</Body>
             </View>
 
             {held ? (
               <Card>
                 <H3>{sim ? 'A tua posição simulada' : 'A tua posição'}</H3>
-                <Row left="Valor" right={cash(held.quantity * stats.last, held.currency)} strong />
-                <Row left="Ganho" right={`${signedPct((stats.last / held.avgPrice - 1) * 100)} (${held.quantity * stats.last >= held.cost ? '+' : '−'}${cash(Math.abs(held.quantity * stats.last - held.cost), held.currency)})`} />
+                <Row left="Valor" right={cash(held.quantity * now, held.currency)} strong />
+                <Row left="Ganho" right={`${signedPct((now / held.avgPrice - 1) * 100)} (${held.quantity * now >= held.cost ? '+' : '−'}${cash(Math.abs(held.quantity * now - held.cost), held.currency)})`} />
                 <Row left="Unidades" right={quantityText(held.quantity)} />
                 <Row left="Preço médio, com custos" right={fmt(held.avgPrice)} />
               </Card>
@@ -136,7 +146,7 @@ export default function Ativo() {
 
             <Card>
               <H3>Números</H3>
-              <Row left="Última sessão" right={signedPct(stats.change1d)} />
+              <Row left="Desde o fecho anterior" right={signedPct(summary?.prevClose ? (now / summary.prevClose - 1) * 100 : stats.change1d)} />
               <Row left="Último ano" right={signedPct(stats.change1y, 1)} />
               <Row left="Crescimento médio por ano" right={signedPct(stats.cagr, 1)} />
               <Row left="Maior queda em 5 anos" right={signedPct(stats.maxDrawdown5y, 1)} />

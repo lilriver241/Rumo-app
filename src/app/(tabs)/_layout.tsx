@@ -1,7 +1,7 @@
 import { router, Tabs } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookIcon, PortfolioIcon, SearchIcon, SignalIcon, SwapIcon } from '@/components/icons';
+import { BotIcon, ChatIcon, PortfolioIcon, SearchIcon, SwapIcon } from '@/components/icons';
 import { useStore } from '@/state/store';
 import { useTheme } from '@/theme';
 
@@ -43,8 +43,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Carteira', tabBarIcon: ({ color }) => <PortfolioIcon color={color} /> }} />
       <Tabs.Screen name="mercados" options={{ title: 'Mercados', tabBarIcon: ({ color }) => <SearchIcon color={color} /> }} />
       <Tabs.Screen name="negociar" options={{ title: 'Negociar', tabBarButton: () => <TradeButton /> }} />
-      <Tabs.Screen name="sinais" options={{ title: 'Sinais', tabBarIcon: ({ color }) => <SignalIcon color={color} /> }} />
-      <Tabs.Screen name="aprender" options={{ title: 'Aprender', tabBarIcon: ({ color }) => <BookIcon color={color} /> }} />
+      <Tabs.Screen name="bot" options={{ title: 'Bot', tabBarIcon: ({ color }) => <BotIcon color={color} /> }} />
+      <Tabs.Screen name="conselheiro" options={{ title: 'Conselheiro', tabBarIcon: ({ color }) => <ChatIcon color={color} /> }} />
     </Tabs>
   );
 }

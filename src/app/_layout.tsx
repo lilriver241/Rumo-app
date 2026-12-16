@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MarketProvider } from '@/state/market';
 import { StoreProvider } from '@/state/store';
 import { useTheme } from '@/theme';
 
@@ -13,9 +14,14 @@ function Navigator() {
       <Stack.Screen name="simular" options={{ title: 'Simular ordem' }} />
       <Stack.Screen name="ticket/[id]" options={{ title: 'Ticket' }} />
       <Stack.Screen name="definicoes" options={{ title: 'Definições' }} />
+      <Stack.Screen name="ao-vivo" options={{ title: 'Preços ao vivo' }} />
       <Stack.Screen name="copia" options={{ title: 'Cópia de segurança' }} />
       <Stack.Screen name="ativo/[symbol]" options={{ title: '' }} />
       <Stack.Screen name="ia" options={{ title: 'Assistente de IA' }} />
+      <Stack.Screen name="aprender/index" options={{ title: '' }} />
+      <Stack.Screen name="sinais" options={{ title: '' }} />
+      <Stack.Screen name="bot/novo" options={{ title: 'Criar bot' }} />
+      <Stack.Screen name="bot/[id]" options={{ title: 'Bot' }} />
       <Stack.Screen name="aprender/[id]" options={{ title: 'Aprender' }} />
     </Stack>
   );
@@ -26,7 +32,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StoreProvider>
         <StatusBar style="auto" />
-        <Navigator />
+        <MarketProvider>
+          <Navigator />
+        </MarketProvider>
       </StoreProvider>
     </SafeAreaProvider>
   );

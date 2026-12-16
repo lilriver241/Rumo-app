@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
-import { Body, Button, Card, Fields, H3, NumberField } from '@/components/ui';
-import { OrderCosts } from '@/lib/order';
+import { Body, Button, Card, Chips, Disclosure, Fields, H3, NumberField } from '@/components/ui';
+import { BROKERS, brokerOf, OrderCosts } from '@/lib/order';
 import { useApiKey } from '@/state/secrets';
 import { deleteOldData, hasOldData, useStore } from '@/state/store';
 
@@ -35,13 +35,23 @@ export default function Definicoes() {
 
       <Card>
         <H3>Custos da tua corretora</H3>
-        <Body mute>Usados no simulador. São hipóteses até pores os valores do preçário da tua corretora.</Body>
+        <Body>Toca na tua corretora. O simulador passa a usar os custos dela.</Body>
+        <Chips options={BROKERS.map((b) => ({ value: b.id, label: b.label }))} value={brokerOf(state.orderCosts)} onChange={(id) => update({ orderCosts: BROKERS.find((b) => b.id === id)!.costs })} />
+        <Body mute>Valores de dezembro de 2026. Confirma no preçário, porque podem mudar.</Body>
+        <Disclosure title="Outra corretora ou ajustar valores">
         <Fields>
           <NumberField label="Comissão fixa" suffix="€" value={state.orderCosts.commission} onChange={(v) => setCost({ commission: Math.max(0, v) })} />
           <NumberField label="Comissão sobre o valor" suffix="%" value={state.orderCosts.commissionPct} onChange={(v) => setCost({ commissionPct: Math.min(10, Math.max(0, v)) })} />
           <NumberField label="Câmbio" suffix="%" value={state.orderCosts.fxPct} onChange={(v) => setCost({ fxPct: Math.min(10, Math.max(0, v)) })} />
           <NumberField label="Diferença de preço" suffix="%" value={state.orderCosts.spreadPct} onChange={(v) => setCost({ spreadPct: Math.min(10, Math.max(0, v)) })} />
         </Fields>
+        </Disclosure>
+      </Card>
+
+      <Card>
+        <H3>Preços ao vivo</H3>
+        <Body mute>A cripto já é ao vivo. Para as ações dos EUA, liga uma chave gratuita.</Body>
+        <Button ghost title="Configurar preços ao vivo" onPress={() => router.push('/ao-vivo')} />
       </Card>
 
       <Card>
@@ -66,6 +76,11 @@ export default function Definicoes() {
         <H3>Assistente de IA</H3>
         <Body mute>{key ? 'Ligado com a tua chave.' : 'Funciona sem chave, copiando a pergunta para o Claude. Com chave, a resposta aparece aqui.'}</Body>
         <Button ghost title="Configurar" onPress={() => router.push('/ia')} />
+      </Card>
+
+      <Card>
+        <H3>Aprender</H3>
+        <Button ghost title="Artigos e podcasts" onPress={() => router.push('/aprender')} />
       </Card>
 
       {old ? (

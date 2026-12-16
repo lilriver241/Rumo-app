@@ -6,21 +6,26 @@ export async function saveFile(name: string, text: string): Promise<'guardado' |
     const r = await Share.share({ title: name, message: text });
     return r.action === Share.dismissedAction ? 'cancelado' : 'guardado';
   }
-  const file = new File([text], name, { type: 'application/json' });
   const touch = window.matchMedia?.('(pointer: coarse)').matches;
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return 'guardado';
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return 'cancelado';
-      // sem partilha de ficheiros: descarrega
+  let file = new File([text], name, { type: 'application/json' });
+  if (touch) {
+    // há telemóveis que não partilham .json, mas aceitam o mesmo conteúdo em .txt
+    const asText = new File([text], name.replace(/\.json$/, '.txt'), { type: 'text/plain' });
+    const shareable = [file, asText].find((f) => navigator.canShare?.({ files: [f] }));
+    if (shareable) {
+      try {
+        await navigator.share({ files: [shareable] });
+        return 'guardado';
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return 'cancelado';
+        file = asText;
+      }
     }
   }
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = name;
+  a.download = file.name;
   document.body.appendChild(a);
   a.click();
   a.remove();

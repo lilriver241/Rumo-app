@@ -21,6 +21,17 @@ export const SignalIcon = ({ color, size = 24 }: P) => (
     <Path d="M3 12h4l3-8 4 16 3-8h4" />
   </Svg>
 );
+export const BotIcon = ({ color, size = 24 }: P) => (
+  <Svg {...base(size, color)}>
+    <Rect x={4} y={8} width={16} height={11} rx={3} />
+    <Path d="M12 8V4M9 13v1M15 13v1M2 12v3M22 12v3" />
+  </Svg>
+);
+export const ChatIcon = ({ color, size = 24 }: P) => (
+  <Svg {...base(size, color)}>
+    <Path d="M4 5h16v11H10l-4 4v-4H4zM8 9.500h8M8 12.500h5" />
+  </Svg>
+);
 export const BookIcon = ({ color, size = 24 }: P) => (
   <Svg {...base(size, color)}>
     <Path d="M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14" />

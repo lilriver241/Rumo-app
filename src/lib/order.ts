@@ -14,6 +14,14 @@ export interface OrderCosts {
 }
 export const DEFAULT_COSTS: OrderCosts = { commission: 1, commissionPct: 0, fxPct: 0.25, spreadPct: 0.05 };
 
+/** Preçários consultados em dezembro de 2026. A diferença de preço é sempre uma hipótese. */
+export const BROKERS: { id: string; label: string; costs: OrderCosts }[] = [
+  { id: 'tr', label: 'Trade Republic', costs: { commission: 1, commissionPct: 0, fxPct: 0, spreadPct: 0.05 } },
+  { id: 't212', label: 'Trading 212', costs: { commission: 0, commissionPct: 0, fxPct: 0.15, spreadPct: 0.05 } },
+  { id: 'xtb', label: 'XTB', costs: { commission: 0, commissionPct: 0, fxPct: 0.5, spreadPct: 0.05 } },
+];
+export const brokerOf = (c: OrderCosts) => BROKERS.find((b) => (Object.keys(b.costs) as (keyof OrderCosts)[]).every((k) => b.costs[k] === c[k]))?.id ?? null;
+
 export interface OrderInput {
   side: 'compra' | 'venda';
   /** Valor total em euros (custos incluídos) ou quantidade. Nas vendas usa-se a quantidade. */

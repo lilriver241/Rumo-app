@@ -28,7 +28,7 @@ export default function Aprender() {
   const list = cat === 'Tudo' ? ARTICLES : ARTICLES.filter((a) => a.category === cat);
   const featured = ARTICLES[0];
   return (
-    <Screen title="Aprender">
+    <Screen inStack title="Aprender">
       <Pressable onPress={() => router.push({ pathname: '/aprender/[id]', params: { id: featured.id } })} accessibilityRole="button">
         <Card hero>
           <Text style={{ color: '#ffffffcc', fontSize: 13 }}>Começa por aqui</Text>

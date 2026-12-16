@@ -5,8 +5,9 @@ import { Operation } from './portfolio';
 import { ticketNumber, ticketText } from './ticket';
 
 const op: Operation = { id: '1797400000000-ab12c', date: '2026-12-16', symbol: 'AAPL', name: 'Apple', currency: 'USD', side: 'compra', quantity: 2, price: 100, fees: 1, mode: 'simulada' };
-const model = { account: 'simulada', favorites: ['A'], simCash: 10, operations: [], signalDecisions: {}, orderCosts: { commission: 1, spreadPct: 0.1 }, lastBackup: null } as unknown as AppState;
-const mine = { ...model, simCash: 1500, favorites: ['B', 'C'], operations: [op], signalDecisions: { a: 'segui' } } as AppState;
+const botA = { id: 'b1', name: 'Bot', strategy: 'mensal', symbols: ['VWCE.DE'], capital: 1000, start: '2026-01-01', created: '2026-12-16', maxLossPct: 20, stopPct: 0, costs: { commission: 1, commissionPct: 0, fxPct: 0, spreadPct: 0 }, endedOn: null };
+const model = { account: 'simulada', favorites: ['A'], bots: [], simCash: 10, operations: [], signalDecisions: {}, orderCosts: { commission: 1, spreadPct: 0.1 }, lastBackup: null } as unknown as AppState;
+const mine = { ...model, simCash: 1500, favorites: ['B', 'C'], bots: [botA], operations: [op], signalDecisions: { a: 'segui' } } as AppState;
 const now = new Date('2026-12-16T08:00:00Z');
 const edit = (f: (d: Record<string, any>) => void) => {
   const j = JSON.parse(makeBackup(mine, now));
@@ -26,6 +27,8 @@ describe('cópia de segurança', () => {
     expect(edit((j) => (j.data.simCash = 'muito')).ok).toBe(false);
     expect(edit((j) => (j.data.operations[0].quantity = -1)).ok).toBe(false);
     expect(edit((j) => (j.data.favorites = [1])).ok).toBe(false);
+    expect(edit((j) => (j.data.bots[0].strategy = 'magia')).ok).toBe(false);
+    expect(edit((j) => (j.data.bots[0].costs = {})).ok).toBe(false);
     expect(edit((j) => j.data.operations.push({ ...op, id: 'x', side: 'venda', quantity: 5 })).ok).toBe(false);
   });
   it('aceita cópias sem campos novos e ignora campos desconhecidos', () => {

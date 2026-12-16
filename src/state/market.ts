@@ -1,6 +1,8 @@
 import Constants from 'expo-constants';
-import { useEffect, useState } from 'react';
+import { createContext, createElement, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { withQuote } from '@/lib/live';
 import { AssetData, AssetSummary } from '@/lib/market';
+import { LiveProvider, useLive } from '@/state/live';
 
 // As cotações são publicadas pelo GitHub Actions em <site>/market/*.json
 const base = (): string => {
@@ -24,7 +26,7 @@ function useJson<T>(path: string | null): Loadable<T> & { reload: () => void } {
         return r.json();
       })
       .then((data: T) => alive && setState({ data, error: null, loading: false }))
-      .catch((e: Error) => alive && setState({ data: null, error: e.message, loading: false }));
+      .catch((e: Error) => alive && setState((s) => ({ data: s.data, error: e.message, loading: false })));
     return () => {
       alive = false;
     };
@@ -32,7 +34,28 @@ function useJson<T>(path: string | null): Loadable<T> & { reload: () => void } {
   return { ...state, reload: () => setTick((x) => x + 1) };
 }
 
-export const useMarketIndex = () => useJson<{ updatedAt: string; assets: AssetSummary[] }>('index.json');
+type Index = { updatedAt: string; assets: AssetSummary[] };
+const IndexContext = createContext<(Loadable<Index> & { reload: () => void }) | null>(null);
+
+/** Uma só lista de cotações para a app toda, recarregada de 10 em 10 minutos e com os preços ao vivo por cima. */
+export function MarketProvider({ children }: { children: ReactNode }) {
+  const index = useJson<Index>('index.json');
+  const { reload } = index;
+  useEffect(() => {
+    const id = setInterval(reload, 600_000);
+    return () => clearInterval(id);
+    // reload só mexe num contador: pode ficar a primeira versão
+  }, []);
+  return createElement(IndexContext.Provider, { value: index }, createElement(LiveProvider, { assets: index.data?.assets ?? [], children }));
+}
+
+export function useMarketIndex() {
+  const index = useContext(IndexContext);
+  if (!index) throw new Error('useMarketIndex fora do MarketProvider');
+  const { quotes } = useLive();
+  const data = useMemo(() => (index.data ? { ...index.data, assets: index.data.assets.map((a) => withQuote(a, quotes[a.symbol])) } : null), [index.data, quotes]);
+  return { ...index, data };
+}
 /** Dólares por euro, dia a dia. */
 export const useFx = () => useJson<{ usdPerEur: [number, number][] }>('fx.json');
 export const useAsset = (file: string | null) => useJson<AssetData>(file);

@@ -11,6 +11,7 @@ import { cash, signedPct } from '@/lib/format';
 import { todayIso } from '@/lib/input';
 import { daySec, eurRate, eurReport, history, OperationMode, periodGain, positions, Serie, simBalance } from '@/lib/portfolio';
 import { quantityText } from '@/lib/ticket';
+import { useLive } from '@/state/live';
 import { useAllAssets, useFx, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
 import { display, useTheme } from '@/theme';
@@ -37,6 +38,7 @@ export default function Carteira() {
   const mode = state.account;
   const sim = mode === 'simulada';
   const { data: index, error, reload } = useMarketIndex();
+  const { quotes } = useLive();
   const { data: fxData, error: fxError } = useFx();
   const fx: Serie = fxData?.usdPerEur ?? [];
   const [period, setPeriod] = useState<(typeof PERIODS)[number]['value']>('0');
@@ -51,11 +53,15 @@ export default function Carteira() {
   const r = ready ? eurReport(ops, prices, kinds, fx, today) : null;
   const symbols = [...new Set([BENCHMARK, ...ops.map((o) => o.symbol)])];
   const { data: assets } = useAllAssets(ops.length ? (index?.assets ?? []).filter((a) => symbols.includes(a.symbol)).map((a) => a.file) : []);
-  const curve = useMemo(() => {
+  const base = useMemo(() => {
     if (!assets || !ready) return [];
     const closes: Record<string, Serie> = Object.fromEntries(assets.map((a) => [a.symbol, a.candles.map((c) => [c[0], c[4]] as [number, number])]));
     return history(state.operations.filter((o) => o.mode === mode), closes, closes[BENCHMARK] ?? [], fxData?.usdPerEur ?? [], today);
   }, [assets, ready, state.operations, mode, fxData, today]);
+
+  // o último ponto acompanha o preço mais recente, para o gráfico acabar no valor que está em cima
+  const curve = r && base.length ? [...base.slice(0, -1), { ...base[base.length - 1], value: r.value }] : base;
+  const live = ops.some((o) => quotes[o.symbol]);
 
   const balance = simBalance(state.simCash, ops, fx);
   const total = (r?.value ?? 0) + (sim ? balance : 0);
@@ -84,7 +90,7 @@ export default function Carteira() {
         </View>
 
         <View>
-          <Text style={{ color: t.mute, fontSize: 14 }}>{point ? new Date(point.day * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : sim ? 'Conta simulada, sem dinheiro real' : 'O que registaste da tua corretora'}</Text>
+          <Text style={{ color: t.mute, fontSize: 14 }}>{point ? new Date(point.day * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${live ? '● Ao vivo · ' : ''}${sim ? 'Conta simulada, sem dinheiro real' : 'O que registaste da tua corretora'}`}</Text>
           <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: display, fontWeight: '700', fontSize: 42, lineHeight: 50, letterSpacing: -1.2, fontVariant: ['tabular-nums'] }}>{ready ? cash(point ? line[scrub!] : total, 'EUR') : '…'}</Text>
           {shown.length > 1 ? <Text style={{ color: g.gain >= 0 ? col.up : col.down, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{`${gainText(g.gain)}${g.pct == null ? '' : ` (${signedPct(g.pct)})`}`}</Text> : null}
         </View>
@@ -164,6 +170,7 @@ export default function Carteira() {
             <Button ghost title={sim ? 'Registar uma operação passada' : 'Registar operação'} onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
           </Card>
         ) : null}
+        <Button ghost title="Definições e cópia de segurança" onPress={() => router.push('/definicoes')} />
       </ScrollView>
     </SafeAreaView>
   );

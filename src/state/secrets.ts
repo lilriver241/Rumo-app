@@ -1,35 +1,41 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 
-// A chave da API da Anthropic fica só neste dispositivo (nunca no código nem no GitHub).
-const KEY = 'rumo:anthropic-key';
-
-let current: string | null = null;
-let ready = false;
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
-const loading = AsyncStorage.getItem(KEY).then((v) => {
-  current = v;
-  ready = true;
-  notify();
-});
-
-export function useApiKey() {
-  const [, force] = useState(0);
-  useEffect(() => {
-    const l = () => force((x) => x + 1);
-    listeners.add(l);
-    if (!ready) loading.then(l);
-    return () => {
-      listeners.delete(l);
-    };
-  }, []);
+/** Uma chave guardada só neste dispositivo (nunca no código, no GitHub nem na cópia de segurança). */
+function secret(storageKey: string) {
+  let current: string | null = null;
+  let ready = false;
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((l) => l());
+  const loading = AsyncStorage.getItem(storageKey)
+    .then((v) => {
+      current = v;
+    })
+    .catch(() => {})
+    .then(() => {
+      ready = true;
+      notify();
+    });
   const save = async (v: string) => {
     const clean = v.trim();
-    if (clean) await AsyncStorage.setItem(KEY, clean);
-    else await AsyncStorage.removeItem(KEY);
+    if (clean) await AsyncStorage.setItem(storageKey, clean);
+    else await AsyncStorage.removeItem(storageKey);
     current = clean || null;
     notify();
   };
-  return { key: current, loaded: ready, save };
+  return function useSecret() {
+    const [, force] = useState(0);
+    useEffect(() => {
+      const l = () => force((x) => x + 1);
+      listeners.add(l);
+      if (!ready) loading.then(l);
+      return () => {
+        listeners.delete(l);
+      };
+    }, []);
+    return { key: current, loaded: ready, save };
+  };
 }
+
+export const useApiKey = secret('rumo:anthropic-key');
+export const useLiveKey = secret('rumo:finnhub-key');

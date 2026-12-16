@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { migrateV1 } from '@/lib/backup';
+import { Bot } from '@/lib/bot';
 import { DEFAULT_COSTS, OrderCosts } from '@/lib/order';
 import { Operation, OperationMode } from '@/lib/portfolio';
 import { RuleId } from '@/lib/strategy';
@@ -16,6 +17,8 @@ export interface AppState {
   tradeCostPct: number;
   /** Operações registadas ou simuladas (a app não envia ordens). */
   operations: Operation[];
+  /** Bots simulados, cada um com o seu dinheiro fictício. */
+  bots: Bot[];
   /** Dinheiro fictício com que começa a conta simulada (€). */
   simCash: number;
   /** Custos da corretora usados no simulador. */
@@ -32,6 +35,7 @@ export const INITIAL_STATE: AppState = {
   rule: 'cruzamento',
   tradeCostPct: 0.2,
   operations: [],
+  bots: [],
   simCash: 10_000,
   orderCosts: DEFAULT_COSTS,
   lastBackup: null,

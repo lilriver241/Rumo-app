@@ -15,8 +15,10 @@ A versão anterior, com orçamento, crédito habitação e metas, está na ramif
 | Ativo | Gráfico de linha ou velas, posição, números, teste de regras, IA, comprar e vender |
 | Negociar (botão do meio) | Simula a ordem com custos e cenários; na conta real, regista o que já foi feito na corretora |
 | Ticket | Talão de cada operação, sempre marcado como simulação ou registo pessoal |
-| Sinais | Estado da regra escolhida nos favoritos e na carteira, ou em todos os ativos |
-| Aprender | Artigos curtos e podcasts |
+| Bot | Bots simulados: estratégia, ativos, capital e limites. Mostra o resultado, a comparação com comprar e manter e a ordem para a próxima abertura |
+| Conselheiro | Perguntas à IA com a carteira, os bots e os favoritos como contexto |
+| Sinais e Aprender | Abrem a partir do Bot, do Conselheiro e das Definições |
+| Preços ao vivo | Cripto pela Kraken (sem chave) e ações dos EUA pela Finnhub (chave gratuita da pessoa) |
 | Definições | Cópia de segurança, custos da corretora, conta simulada e IA |
 
 ## Correr
@@ -35,6 +37,8 @@ npm run build:web       # exporta a versão web para dist/
 - `scripts/fetch-market.mjs`: descarrega e valida as cotações no GitHub Actions.
 - `src/lib/market.ts`: indicadores, estatísticas e pesquisa.
 - `src/lib/strategy.ts`: regras, sinais e teste com o histórico. Sinal no fecho, operação na abertura seguinte, com custos, dividendos e imposto.
+- `src/lib/bot.ts`: motor dos bots. Recalcula tudo do início a partir das cotações, por isso não precisa de servidor.
+- `src/lib/live.ts`, `src/state/live.tsx`: preços ao vivo. `src/lib/tradingview.ts`: símbolos para o widget do TradingView.
 - `src/lib/portfolio.ts`: posições, valor em euros, imposto estimado, evolução e comparação com o VWCE.
 - `src/lib/order.ts`: simulador de ordens. `src/lib/ticket.ts`: ticket.
 - `src/lib/tax.ts`: mais-valias (28%, redução por tempo de detenção, cripto isenta a partir de 365 dias). Rever todos os anos.

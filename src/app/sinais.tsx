@@ -49,7 +49,7 @@ export default function Sinais() {
 
   if (error && !index)
     return (
-      <Screen title="Sinais">
+      <Screen inStack title="Sinais">
       <Card>
         <H3>Ainda sem cotações</H3>
         <Body mute>Os sinais precisam das cotações, que são atualizadas várias vezes por dia.</Body>
@@ -59,7 +59,7 @@ export default function Sinais() {
     );
 
   return (
-    <Screen title="Sinais">
+    <Screen inStack title="Sinais">
       <Chips options={[{ value: 'meus', label: 'Favoritos e carteira' }, { value: 'todos', label: 'Todos os ativos' }]} value={scope} onChange={setScope} />
       <Card>
         <H3>Regra que estás a acompanhar</H3>

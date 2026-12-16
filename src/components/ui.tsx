@@ -4,10 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatNumberInput, formatTyping, parseNumberInput } from '@/lib/input';
 import { display, noOutline, useTheme } from '@/theme';
 
-export function Screen({ kicker, title, children, overlay }: { kicker?: string; title: string; children: ReactNode; overlay?: ReactNode }) {
+/** `inStack`: ecrã com cabeçalho próprio da navegação, que já trata da margem de cima. */
+export function Screen({ kicker, title, children, overlay, inStack }: { kicker?: string; title: string; children: ReactNode; overlay?: ReactNode; inStack?: boolean }) {
   const t = useTheme();
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.bg }}>
+    <SafeAreaView edges={inStack ? [] : ['top']} style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={s.screen}>
         {kicker ? <Text style={[s.kicker, { color: t.mute }]}>{kicker}</Text> : null}
         <Text style={[s.title, { color: t.ink }]} accessibilityRole="header">
@@ -153,7 +154,7 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: 18, backgroundColor: on ? t.brand : t.surface }}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 12, paddingVertical: 8, maxWidth: '100%', minHeight: 36, justifyContent: 'center', borderRadius: 18, backgroundColor: on ? t.brand : t.surface }}>
             <Text style={{ color: on ? t.bg : t.ink, fontWeight: '600', fontSize: 13 }}>{o.label}</Text>
           </Pressable>
         );
@@ -179,10 +180,11 @@ export function Segmented<T extends string>({ options, value, onChange, compact 
   );
 }
 
-export function Button({ title, onPress, ghost }: { title: string; onPress: () => void; ghost?: boolean }) {
+/** `onSurface`: botão secundário em cima de um cartão cinzento. */
+export function Button({ title, onPress, ghost, onSurface }: { title: string; onPress: () => void; ghost?: boolean; onSurface?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[s.btn, ghost ? { backgroundColor: t.surface } : { backgroundColor: t.brand }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={[s.btn, ghost ? { backgroundColor: onSurface ? t.bg : t.surface } : { backgroundColor: t.brand }]}>
       <Text style={{ color: ghost ? t.brand : t.bg, fontWeight: '600', fontSize: 16 }}>{title}</Text>
     </Pressable>
   );

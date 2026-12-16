@@ -9,6 +9,7 @@ import { cash, money, pct, signedPct } from '@/lib/format';
 import { OrderCosts, pastScenarios, simulateOrder } from '@/lib/order';
 import { daySec, eurRate, newOperationId, Operation, positions, simBalance } from '@/lib/portfolio';
 import { quantityText } from '@/lib/ticket';
+import { useLive } from '@/state/live';
 import { useAsset, useFx, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
 import { display, noOutline, useTheme } from '@/theme';
@@ -28,6 +29,7 @@ export default function Simular() {
   const { data: index, error: indexError, reload } = useMarketIndex();
   const { data: fxData, error: fxError } = useFx();
   const fx = fxData?.usdPerEur ?? [];
+  const { quotes } = useLive();
   const [symbol, setSymbol] = useState<string | null>(params.symbol ?? null);
   const [side, setSide] = useState<Operation['side']>(params.side === 'venda' ? 'venda' : 'compra');
   const [by, setBy] = useState<'valor' | 'quantidade'>('valor');
@@ -177,7 +179,7 @@ export default function Simular() {
       ) : null}
 
       {problem ? <Text accessibilityRole="alert" style={{ color: asset ? t.warn : t.mute, fontSize: 14 }}>{problem}</Text> : <Button title={buy ? 'Confirmar compra simulada' : 'Confirmar venda simulada'} onPress={confirm} />}
-      <Body mute>{`Preço recolhido a ${new Date(index.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. O Rumo não envia ordens a nenhuma corretora.`}</Body>
+      <Body mute>{`${asset && quotes[asset.symbol] ? `Preço ao vivo (${quotes[asset.symbol].source})` : `Preço recolhido a ${new Date(index.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}. O Rumo não envia ordens a nenhuma corretora.`}</Body>
     </ScrollView>
   );
 }

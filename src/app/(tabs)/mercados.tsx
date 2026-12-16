@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { SearchField } from '@/components/asset-picker';
@@ -6,7 +7,9 @@ import { useCandleColors } from '@/components/candles';
 import { Body, Button, Card, Chips, H3, Screen } from '@/components/ui';
 import { money, signedPct } from '@/lib/format';
 import { AssetSummary, searchAssets } from '@/lib/market';
+import { useLive } from '@/state/live';
 import { useMarketIndex } from '@/state/market';
+import { useLiveKey } from '@/state/secrets';
 import { useStore } from '@/state/store';
 import { useTheme } from '@/theme';
 
@@ -39,6 +42,8 @@ export default function Mercados() {
   const t = useTheme();
   const { state } = useStore();
   const { data, error, reload } = useMarketIndex();
+  const { crypto, us } = useLive();
+  const { key } = useLiveKey();
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('tudo');
   const assets = data?.assets ?? [];
@@ -73,7 +78,8 @@ export default function Mercados() {
           {!list.length ? <Body mute>{kind === 'fav' && !q.trim() ? 'Ainda não tens favoritos. Abre um ativo e toca na estrela.' : 'Nenhum ativo encontrado.'}</Body> : null}
         </View>
       ) : null}
-      {data ? <Body mute>{`Preços do Yahoo Finance, com atraso, recolhidos a ${new Date(data.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Para seguir outro ativo, pede-me para o juntar à lista.`}</Body> : null}
+      {data ? <Pressable onPress={() => router.push('/ao-vivo')} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{`${crypto === 'ligado' ? '● Cripto ao vivo' : 'Cripto a ligar'} · ${us === 'ligado' ? 'EUA ao vivo' : key ? 'EUA a ligar' : 'Ligar ações dos EUA'} ›`}</Text></Pressable> : null}
+      {data ? <Body mute>{`Restantes preços do Yahoo Finance, com atraso, recolhidos a ${new Date(data.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Para seguir outro ativo, pede-me para o juntar à lista.`}</Body> : null}
     </Screen>
   );
 }
