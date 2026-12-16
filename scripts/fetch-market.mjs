@@ -19,7 +19,16 @@ async function fromYahoo(symbol) {
   const q = r.indicators.quote[0];
   const candles = [];
   r.timestamp.forEach((t, i) => {
-    const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+    let o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+    // durante a noite a fonte deixa o último fecho vazio (e, nos índices, zeros no resto): usa o preço oficial do resumo
+    const m = r.meta;
+    if (c == null && i === r.timestamp.length - 1 && m.regularMarketPrice && Math.floor(m.regularMarketTime / 86400) === Math.floor(t / 86400)) {
+      c = m.regularMarketPrice;
+      o ||= c;
+      h ||= c;
+      l ||= c;
+      console.log(`${symbol}: fecho de ${new Date(t * 1000).toISOString().slice(0, 10)} completado com ${c}`);
+    }
     if ([o, h, l, c].some((v) => v == null || !Number.isFinite(v))) return;
     const round = (v) => Math.round(v * 10000) / 10000;
     // há dias em que a abertura ou o fecho ficam fora do mínimo/máximo indicado
@@ -28,13 +37,6 @@ async function fromYahoo(symbol) {
     if (candles.length && Math.floor(candles.at(-1)[0] / 86400) === Math.floor(t / 86400)) candles.pop();
     candles.push(k);
   });
-  // para perceber falhas da fonte: últimas linhas tal como chegam
-  const tail = r.timestamp.slice(-3).map((t, j) => {
-    const i = r.timestamp.length - Math.min(3, r.timestamp.length) + j;
-    return `${new Date(t * 1000).toISOString().slice(0, 16)} A${q.open[i]} M${q.high[i]} m${q.low[i]} F${q.close[i]}`;
-  });
-  const m = r.meta;
-  console.log(`${symbol} fonte: ${tail.join(' | ')} || atual ${m.regularMarketPrice} a ${new Date((m.regularMarketTime ?? 0) * 1000).toISOString().slice(0, 16)}, máx ${m.regularMarketDayHigh}, mín ${m.regularMarketDayLow}, splits ${JSON.stringify(Object.values(r.events?.splits ?? {}).map((x) => [new Date(x.date * 1000).toISOString().slice(0, 10), x.splitRatio]))}`);
   const dividends = Object.values(r.events?.dividends ?? {}).map((d) => [d.date, d.amount]).sort((a, b) => a[0] - b[0]);
   // o dia só conta para os sinais depois de a sessão fechar
   const session = r.meta.currentTradingPeriod?.regular;
