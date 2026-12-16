@@ -13,7 +13,11 @@ export interface Operation {
   price: number;
   fees: number;
   mode: OperationMode;
+  /** De onde vêm os custos, quando a operação saiu do simulador (na moeda do ativo). */
+  costs?: { commission: number; fxFee: number; spread: number };
 }
+
+export const newOperationId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7).padEnd(5, '0')}`;
 
 export interface Position {
   symbol: string;

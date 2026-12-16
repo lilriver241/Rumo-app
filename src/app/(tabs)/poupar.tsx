@@ -101,7 +101,7 @@ const TITLES = { mercados: 'Mercados', sinais: 'Sinais', carteira: 'A tua cartei
 type Vista = keyof typeof TITLES;
 
 export default function Investir() {
-  const { vista } = useLocalSearchParams<{ vista?: string }>();
+  const { vista, conta } = useLocalSearchParams<{ vista?: string; conta?: string }>();
   const [tab, setTab] = useState<Vista>('mercados');
   useEffect(() => {
     if (vista && vista in TITLES) setTab(vista as Vista);
@@ -120,7 +120,7 @@ export default function Investir() {
         value={tab}
         onChange={setTab}
       />
-      {tab === 'mercados' ? <Mercados /> : tab === 'sinais' ? <Sinais /> : tab === 'carteira' ? <Carteira /> : tab === 'aprender' ? <Aprender /> : <Comparador />}
+      {tab === 'mercados' ? <Mercados /> : tab === 'sinais' ? <Sinais /> : tab === 'carteira' ? <Carteira conta={conta === 'simulada' || conta === 'real' ? conta : undefined} /> : tab === 'aprender' ? <Aprender /> : <Comparador />}
     </Screen>
   );
 }

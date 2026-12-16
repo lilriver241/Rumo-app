@@ -34,6 +34,8 @@ npm run build:web       # exporta a versão web para dist/
 - `src/lib/strategy.ts`: regras (médias 50/200, preço e média 200, RSI), sinais e teste com o histórico. Sinal no fecho, operação na abertura seguinte, com custos, dividendos e imposto.
 - `src/lib/tax.ts`: imposto sobre mais-valias (28%, redução por tempo de detenção, cripto isenta a partir de 365 dias). Rever todos os anos.
 - `src/lib/portfolio.ts`: posições, valor em euros com o câmbio de cada dia, imposto estimado e evolução comparada com o VWCE. A app não envia ordens.
+- `src/lib/order.ts`: simulador de ordens (custos, ponto de equilíbrio, cenários com o histórico). `src/lib/ticket.ts`: ticket de cada operação, sempre marcado como simulação ou registo pessoal.
+- `src/lib/backup.ts`: cópia de segurança em JSON, validada ao repor. A chave da IA não entra.
 - `src/components/charts.tsx`: gráficos em react-native-svg (linhas e barras empilhadas).
 - `src/state/store.tsx`: estado e dados de exemplo (Euribor 12 meses de 3,298%, dezembro de 2026).
 

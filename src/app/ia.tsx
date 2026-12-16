@@ -22,13 +22,14 @@ export default function IaDefinicoes() {
         <Card>
           <H3>Como funciona</H3>
           <Body>A IA (Claude, da Anthropic) lê os números do gráfico, procura notícias recentes e explica o ativo tendo em conta as tuas metas.</Body>
-          <Body mute>{`Usa a tua própria chave da API. Cada análise custa poucos cêntimos, pagos à Anthropic. Modelo: ${AI_MODEL}.`}</Body>
+          <Body>Sem chave: em cada ativo tens "Copiar para o Claude", para colares a pergunta no Claude normal.</Body>
+          <Body mute>{`Com chave: a resposta aparece dentro do Rumo. Criar a chave é grátis, mas cada análise gasta créditos comprados à Anthropic. Os planos Max e Team do Claude incluem créditos mensais para isto. Modelo: ${AI_MODEL}.`}</Body>
         </Card>
         <Card>
           <H3>A tua chave</H3>
-          <Body mute>Cria uma em console.anthropic.com, em "API Keys", e cola-a aqui. Fica guardada só neste telemóvel.</Body>
-          <Pressable onPress={() => Linking.openURL('https://console.anthropic.com/settings/keys')} accessibilityRole="link" style={{ minHeight: 40, justifyContent: 'center' }}>
-            <Text style={{ color: t.brand, fontWeight: '600' }}>Abrir a consola da Anthropic ›</Text>
+          <Body mute>Cria uma em platform.claude.com, em "API Keys", e cola-a aqui. Fica guardada só neste telemóvel.</Body>
+          <Pressable onPress={() => Linking.openURL('https://platform.claude.com/settings/keys')} accessibilityRole="link" style={{ minHeight: 40, justifyContent: 'center' }}>
+            <Text style={{ color: t.brand, fontWeight: '600' }}>Abrir a página das chaves ›</Text>
           </Pressable>
           <TextInput
             value={value}

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useCandleColors } from '@/components/candles';
 import { LineChart } from '@/components/charts';
@@ -15,14 +15,25 @@ const BENCHMARK = 'VWCE.DE';
 const shortDay = (s: number) => new Date(s * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
 
 const qty = (v: number) => new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 8 }).format(v);
+/** Avisa quando há operações que ainda não estão em nenhuma cópia (o identificador começa pela hora do registo). */
+function backupNote(last: string | null, ops: { id: string }[]): string {
+  if (!last) return ops.length ? 'Ainda não guardaste nenhuma. Se limpares o browser ou trocares de telemóvel, perdes os registos.' : 'Guarda os teus dados num ficheiro teu.';
+  const n = ops.filter((o) => Number(o.id.split('-')[0]) > Date.parse(last)).length;
+  const when = new Date(last).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' });
+  return n ? `Última cópia a ${when}. ${n === 1 ? 'Há 1 operação nova' : `Há ${n} operações novas`} desde então.` : `Última cópia a ${when}. As operações estão todas lá.`;
+}
+
 const gainText = (v: number, cur: string) => (Math.abs(v) < 0.005 ? cash(0, cur) : `${v > 0 ? '+' : '−'}${cash(Math.abs(v), cur)}`);
 
-export function Carteira() {
+export function Carteira({ conta }: { conta?: OperationMode }) {
   const t = useTheme();
   const col = useCandleColors();
   const { state, update } = useStore();
   const { data: index } = useMarketIndex();
-  const [mode, setMode] = useState<OperationMode>('real');
+  const [mode, setMode] = useState<OperationMode>(conta ?? 'real');
+  useEffect(() => {
+    if (conta) setMode(conta);
+  }, [conta]);
   const [removing, setRemoving] = useState<string | null>(null);
   const [warn, setWarn] = useState('');
 
@@ -72,7 +83,8 @@ export function Carteira() {
         ]}
       />
       <Body mute>{mode === 'real' ? 'O que compraste e vendeste na tua corretora, registado à mão.' : 'Operações a fingir, para testares uma regra sem gastar dinheiro.'}</Body>
-      <Button title="Registar operação" onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
+      {mode === 'simulada' ? <Button title="Simular compra ou venda" onPress={() => router.push('/simular')} /> : null}
+      <Button ghost={mode === 'simulada'} title={mode === 'simulada' ? 'Registar uma operação passada' : 'Registar operação'} onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
 
       {ops.length === 0 ? (
         <Card>
@@ -85,10 +97,21 @@ export function Carteira() {
         <Card>
           <Row left="Dinheiro disponível" right={cash(balance, 'EUR')} strong />
           <Row left="Conta simulada, no total" right={cash(balance + (r?.value ?? 0), 'EUR')} />
-          <Disclosure title="Mudar o dinheiro inicial">
+          <Disclosure title="Dinheiro inicial e recomeçar">
             <Fields>
               <NumberField label="Começar com" suffix="€" value={state.simCash} onChange={(v) => update({ simCash: Math.max(0, v) })} />
             </Fields>
+            {ops.length ? (
+              <Button
+                ghost
+                title={removing === 'conta' ? 'Confirmar: apagar as operações simuladas' : 'Recomeçar a conta simulada'}
+                onPress={() => {
+                  if (removing !== 'conta') return setRemoving('conta');
+                  setRemoving(null);
+                  update({ operations: state.operations.filter((o) => o.mode !== 'simulada') });
+                }}
+              />
+            ) : null}
           </Disclosure>
         </Card>
       ) : null}
@@ -160,10 +183,11 @@ export function Carteira() {
           {warn ? <Text style={{ color: t.warn, fontSize: 14 }}>{warn}</Text> : null}
           {[...ops].sort((a, b) => b.date.localeCompare(a.date)).map((o) => (
             <View key={o.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 6, borderTopWidth: 1, borderTopColor: t.rule }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
+              <Pressable onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} accessibilityRole="button" accessibilityLabel={`Ver ticket: ${o.side} de ${o.name}`} style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ color: t.ink, fontSize: 14, fontWeight: '600' }}>{`${o.side === 'compra' ? 'Compra' : 'Venda'} · ${o.name}`}</Text>
-                <Text style={{ color: t.mute, fontSize: 12 }}>{`${o.date.split('-').reverse().join('/')} · ${qty(o.quantity)} a ${money(o.price, o.currency)}${o.fees ? ` · comissão ${cash(o.fees, o.currency)}` : ''}`}</Text>
-              </View>
+                <Text style={{ color: t.mute, fontSize: 12 }}>{`${o.date.split('-').reverse().join('/')} · ${qty(o.quantity)} a ${money(o.price, o.currency)}${o.fees ? ` · custos ${cash(o.fees, o.currency)}` : ''}`}</Text>
+              <Text style={{ color: t.brand, fontSize: 12, fontWeight: '600' }}>Ver ticket ›</Text>
+              </Pressable>
               <Pressable onPress={() => (removing === o.id ? remove(o.id) : setRemoving(o.id))} accessibilityRole="button" accessibilityLabel={removing === o.id ? 'Confirmar apagar' : `Apagar ${o.side} de ${o.name}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}>
                 <Text style={{ color: removing === o.id ? t.warn : t.mute, fontWeight: '600', fontSize: 13 }}>{removing === o.id ? 'Confirmar' : 'Apagar'}</Text>
               </Pressable>
@@ -171,6 +195,11 @@ export function Carteira() {
           ))}
         </Card>
       ) : null}
+      <Card>
+        <H3>Cópia de segurança</H3>
+        <Body mute>{backupNote(state.lastBackup, state.operations)}</Body>
+        <Button ghost title="Guardar ou repor cópia" onPress={() => router.push('/copia')} />
+      </Card>
       <Body mute>O imposto é uma estimativa a 28%, com a redução por tempo de detenção e a saírem primeiro as compras mais antigas. Não trata o englobamento. Confirma antes de entregares o IRS. Os registos ficam só neste dispositivo.</Body>
     </>
   );

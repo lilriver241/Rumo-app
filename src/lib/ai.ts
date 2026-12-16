@@ -20,6 +20,9 @@ Regras:
 - Se faltarem dados, diz o que falta em vez de inventar.
 - Formato: parágrafos curtos, listas com "- " quando ajudar, **negrito** só para números-chave. Sem títulos com #. Máximo de 350 palavras, salvo se te pedirem mais.`;
 
+/** A mesma pergunta em texto, para colar no Claude sem precisar de chave. */
+export const promptToPaste = (message: string) => `${SYSTEM}\n\n---\n\n${message}`;
+
 export type ChatMessage = Anthropic.Beta.BetaMessageParam;
 
 export type AskResult = { messages: ChatMessage[]; text: string; refused: boolean };

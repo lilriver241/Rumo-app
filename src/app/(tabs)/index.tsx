@@ -152,6 +152,11 @@ export default function Home() {
         <ChartCaption>Inclui juros de um depósito a {pct(depositNet, 2)} líquidos.</ChartCaption>
       </Card>
 
+      <Link href="/copia" asChild>
+        <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ color: t.brand, textAlign: 'center', fontWeight: '600' }}>Guardar ou repor cópia dos meus dados</Text>
+        </Pressable>
+      </Link>
       <Pressable onPress={restart} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: t.mute, textAlign: 'center' }}>Recomeçar com outras respostas</Text>
       </Pressable>

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { Category, DEFAULT_CATEGORIES, SAMPLE_TRANSACTIONS, Transaction } from '@/lib/budget';
 import { MortgageInput } from '@/lib/credit';
+import { DEFAULT_COSTS, OrderCosts } from '@/lib/order';
 import { Goal } from '@/lib/plan';
 import { Operation } from '@/lib/portfolio';
 import { ProfilePatch } from '@/lib/profile';
@@ -36,6 +37,10 @@ export interface AppState {
   operations: Operation[];
   /** Dinheiro fictício com que começa a carteira simulada (€). */
   simCash: number;
+  /** Custos da corretora usados no simulador. */
+  orderCosts: OrderCosts;
+  /** Quando guardou a última cópia de segurança. */
+  lastBackup: string | null;
   /** O que decidiu em cada sinal. */
   signalDecisions: Record<string, 'segui' | 'ignorei'>;
   /** Já passou pelas boas-vindas. */
@@ -83,12 +88,17 @@ export const INITIAL_STATE: AppState = {
   tradeCostPct: 0.2,
   operations: [],
   simCash: 10_000,
+  orderCosts: DEFAULT_COSTS,
+  lastBackup: null,
   signalDecisions: {},
   onboarded: false,
   sample: true,
 };
 
 const KEY = 'rumo:v1';
+
+/** Recomeçar as perguntas não pode apagar a carteira nem as escolhas de investimento. */
+const keepInvestments = (s: AppState): Partial<AppState> => ({ rule: s.rule, tradeCostPct: s.tradeCostPct, operations: s.operations, signalDecisions: s.signalDecisions, simCash: s.simCash, orderCosts: s.orderCosts, lastBackup: s.lastBackup });
 
 interface Ctx {
   state: AppState;
@@ -98,7 +108,7 @@ interface Ctx {
   start: (profile: ProfilePatch) => void;
   /** Mostra a app com os dados de exemplo. */
   showSample: () => void;
-  /** Volta às boas-vindas (apaga os dados). */
+  /** Volta às boas-vindas (apaga orçamento, metas e casa; mantém a carteira). */
   reset: () => void;
 }
 
@@ -126,9 +136,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       state,
       loaded,
       update: (patch) => setState((s) => ({ ...s, ...patch })),
-      start: (p) => setState({ ...INITIAL_STATE, ...p, mortgage: { ...INITIAL_STATE.mortgage, ...p.mortgage } }),
-      showSample: () => setState({ ...INITIAL_STATE, onboarded: true, sample: true }),
-      reset: () => setState(INITIAL_STATE),
+      start: (p) => setState((s) => ({ ...INITIAL_STATE, ...keepInvestments(s), ...p, mortgage: { ...INITIAL_STATE.mortgage, ...p.mortgage } })),
+      showSample: () => setState((s) => ({ ...INITIAL_STATE, ...keepInvestments(s), onboarded: true, sample: true })),
+      reset: () => setState((s) => ({ ...INITIAL_STATE, ...keepInvestments(s) })),
     }),
     [state, loaded],
   );

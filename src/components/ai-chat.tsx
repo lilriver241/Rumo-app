@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { RichText } from '@/components/rich';
-import { Body, Card, H3 } from '@/components/ui';
-import { aiErrorMessage, askClaude, ChatMessage } from '@/lib/ai';
+import { Body, Button, Card, H3 } from '@/components/ui';
+import { aiErrorMessage, askClaude, ChatMessage, promptToPaste } from '@/lib/ai';
+import { copyText } from '@/state/backup-file';
 import { useApiKey } from '@/state/secrets';
 import { noOutline, useTheme } from '@/theme';
 
@@ -35,6 +36,7 @@ export function AiChat({
   const [convo, setConvo] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
+  const [copied, setCopied] = useState<'sim' | 'falhou' | null>(null);
   const abort = useRef<AbortController | null>(null);
 
   const send = async (question: string) => {
@@ -62,6 +64,11 @@ export function AiChat({
       <H3>{title}</H3>
       {!key ? (
         <>
+          <Body>Sem chave, podes perguntar ao Claude normal. Copia os dados, abre o Claude e cola.</Body>
+          <Button title={copied === 'sim' ? 'Copiado' : 'Copiar para o Claude'} onPress={async () => setCopied((await copyText(promptToPaste(firstMessage(startQuestion ?? quick[0])))) ? 'sim' : 'falhou')} />
+          {copied === 'sim' ? <Button ghost title="Abrir o Claude" onPress={() => Linking.openURL('https://claude.ai/new')} /> : null}
+          {copied === 'falhou' ? <Body mute>O browser não deixou copiar. Tenta outra vez.</Body> : null}
+          <Body mute>O texto inclui o teu rendimento e as tuas metas, para a resposta ter isso em conta. Podes apagar essa parte antes de enviar.</Body>
           <Body mute>{intro}</Body>
           <Pressable onPress={() => router.push('/ia')} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ color: t.brand, fontWeight: '600' }}>Configurar IA ›</Text>

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Body, Button, Chips, Segmented } from '@/components/ui';
 import { parseAmount, parseDate, todayIso } from '@/lib/budget';
 import { cash, money } from '@/lib/format';
-import { daySec, eurRate, Operation, OperationMode, positions, simBalance } from '@/lib/portfolio';
+import { daySec, eurRate, newOperationId, Operation, OperationMode, positions, simBalance } from '@/lib/portfolio';
 import { useAsset, useFx, useMarketIndex } from '@/state/market';
 import { useStore } from '@/state/store';
 import { noOutline, useTheme } from '@/theme';
@@ -72,7 +72,7 @@ export default function NovaOperacao() {
     if (n(fees) < 0) return setError('A comissão não pode ser negativa.');
     if (!iso || !isRealDate(iso)) return setError('Escreve a data como 31/12/2026.');
     if (iso > todayIso()) return setError('A data não pode ser no futuro.');
-    const op: Operation = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date: iso, symbol: asset.symbol, name: asset.name, currency: asset.currency, side, quantity: n(qty), price: n(price), fees: n(fees), mode };
+    const op: Operation = { id: newOperationId(), date: iso, symbol: asset.symbol, name: asset.name, currency: asset.currency, side, quantity: n(qty), price: n(price), fees: n(fees), mode };
     const operations = [...state.operations, op];
     const oddKey = `${op.symbol}|${op.date}|${op.price}`;
     if (candle && (op.price > candle[2] * 1.1 || op.price < candle[3] * 0.9) && confirmed !== oddKey) {
@@ -88,8 +88,7 @@ export default function NovaOperacao() {
     const check = positions(operations.filter((o) => o.mode === mode));
     if (check.error) return setError(`${check.error} Confirma a quantidade, a data ou se falta registar uma compra.`);
     update({ operations, ...(params.signal ? { signalDecisions: { ...state.signalDecisions, [params.signal]: 'segui' as const } } : {}) });
-    if (router.canGoBack()) router.back();
-    else router.replace('/poupar');
+    router.replace({ pathname: '/ticket/[id]', params: { id: op.id, novo: '1' } });
   };
 
   return (

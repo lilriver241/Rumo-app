@@ -92,7 +92,12 @@ export default function Ativo() {
               </View>
               <CandleChart candles={view.candles} ma1={view.ma1} ma2={view.ma2} rsi={view.rsi} maLabels={view.labels} format={fmt} mode={mode} signals={marks} />
               <Body mute>{`Toca e arrasta para ver cada dia. ▲ a regra "${rule.label}" passou a dentro, ▼ passou a fora. Linhas amarela e azul: médias móveis.`}</Body>
-              {data.kind !== 'Índice' ? <Button ghost title="Registar operação neste ativo" onPress={() => router.push({ pathname: '/nova-operacao', params: { symbol: data.symbol } })} /> : null}
+              {data.kind !== 'Índice' ? (
+                <>
+                  <Button title="Simular compra" onPress={() => router.push({ pathname: '/simular', params: { symbol: data.symbol } })} />
+                  <Button ghost title="Registar operação neste ativo" onPress={() => router.push({ pathname: '/nova-operacao', params: { symbol: data.symbol } })} />
+                </>
+              ) : null}
             </Card>
 
             <RuleTest candles={closed} kind={data.kind} dividends={data.dividends} />
