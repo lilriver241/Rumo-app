@@ -11,6 +11,7 @@ import { daySec, eurRate, newOperationId, Operation, positions, simBalance } fro
 import { quantityText } from '@/lib/ticket';
 import { useLive } from '@/state/live';
 import { useAsset, useFx, useMarketIndex } from '@/state/market';
+import { useNames } from '@/state/names';
 import { useStore } from '@/state/store';
 import { display, noOutline, useTheme } from '@/theme';
 
@@ -25,6 +26,8 @@ export default function Simular() {
   const t = useTheme();
   const col = useCandleColors();
   const { state, update } = useStore();
+  const adv = state.advanced;
+  const names = useNames();
   const params = useLocalSearchParams<{ symbol?: string; side?: string }>();
   const { data: index, error: indexError, reload } = useMarketIndex();
   const { data: fxData, error: fxError } = useFx();
@@ -111,8 +114,8 @@ export default function Simular() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-      <Body mute>{`Dinheiro fictício, preços reais. Tens ${cash(free, 'EUR')} na conta de treino.`}</Body>
-      <Segmented<Operation['side']> value={side} onChange={changeSide} options={[{ value: 'compra', label: 'Comprar' }, { value: 'venda', label: 'Vender' }]} />
+      <Body mute>{`Tens ${cash(free, 'EUR')} de treino`}</Body>
+      {adv || !buy || positions(sims).list.some((p) => p.quantity > 0) ? <Segmented<Operation['side']> value={side} onChange={changeSide} options={[{ value: 'compra', label: 'Comprar' }, { value: 'venda', label: 'Vender' }]} /> : null}
       <AssetPicker
         assets={tradable}
         value={symbol}
@@ -126,24 +129,29 @@ export default function Simular() {
         }}
       />
 
+      {asset ? (
       <Card>
-        {buy ? <Chips options={[{ value: 'valor', label: 'Em euros' }, { value: 'quantidade', label: 'Em unidades' }]} value={by} onChange={(b) => { setBy(b); setText(b === 'valor' ? '500' : '1'); }} /> : null}
+        {buy && adv ? <Chips options={[{ value: 'valor', label: 'Em euros' }, { value: 'quantidade', label: 'Em unidades' }]} value={by} onChange={(b) => { setBy(b); setText(b === 'valor' ? '500' : '1'); }} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: t.brand }}>
           <TextInput value={text} onChangeText={setText} selectTextOnFocus keyboardType="decimal-pad" inputMode="decimal" placeholder="0" placeholderTextColor={t.rule} accessibilityLabel={buy && by === 'valor' ? 'Valor em euros' : 'Número de unidades'} style={[{ flex: 1, minWidth: 0, fontFamily: display, fontWeight: '700', fontSize: 40, color: t.ink, paddingVertical: 4 }, noOutline]} />
           <Text style={{ fontFamily: display, fontWeight: '700', fontSize: buy && by === 'valor' ? 30 : 18, color: t.mute }}>{buy && by === 'valor' ? '€' : 'un.'}</Text>
         </View>
-        {buy && by === 'valor' ? <Body mute>Custos já incluídos neste valor.</Body> : null}
+        {buy && by === 'valor' ? <Chips options={['50', '100', '500', '1000'].map((v) => ({ value: v, label: `${v} €` }))} value={text} onChange={setText} /> : null}
+        {!buy && held?.quantity ? <Chips options={[{ value: String(held.quantity / 2).replace('.', ','), label: 'Metade' }, { value: String(held.quantity).replace('.', ','), label: 'Tudo' }]} value={text} onChange={setText} /> : null}
       </Card>
+      ) : null}
 
       {order && asset && rate ? (
         <View style={{ gap: 4 }}>
-          <Body>{`${buy ? 'Compras' : 'Vendes'} ${quantityText(+order.quantity.toFixed(4))} ${asset.name} e ${buy ? 'pagas' : 'recebes'} ${cash(order.totalEur, 'EUR')}. Custos: ${cash(order.fees * rate, 'EUR')}.`}</Body>
-          {buy && pastYear ? <Body mute>{`Num ano mau, isto passava a valer cerca de ${cash(value * (1 + pastYear.bad / 100), 'EUR')}. No pior dos últimos 5 anos, ${cash(value * (1 + pastYear.worst / 100), 'EUR')}.`}</Body> : null}
+          <Body>{buy ? `Custos: ${cash(order.fees * rate, 'EUR')}` : `Recebes ${cash(order.totalEur, 'EUR')}, já sem ${cash(order.fees * rate, 'EUR')} de custos`}</Body>
+          {buy && pastYear ? <Body>{`No pior ano dos últimos 5, ficavas com ${cash(value * (1 + pastYear.worst / 100), 'EUR')}`}</Body> : null}
         </View>
       ) : null}
 
-      {problem ? <Text accessibilityRole="alert" style={{ color: asset ? t.warn : t.mute, fontSize: 14 }}>{problem}</Text> : <Button title={buy ? 'Comprar com dinheiro de treino' : 'Vender na conta de treino'} onPress={confirm} />}
+      {problem && !asset ? null : problem ? <Text accessibilityRole="alert" style={{ color: asset ? t.warn : t.mute, fontSize: 14 }}>{problem}</Text> : <Button title={buy ? `Comprar${asset ? ` ${names.name(asset.symbol, asset.name)}` : ''}` : 'Vender'} onPress={confirm} />}
 
+      {adv ? (
+        <>
       <View>
       {order && asset && rate ? (
         <Disclosure title="Custos ao pormenor">
@@ -190,6 +198,8 @@ export default function Simular() {
 
       </View>
       <Body mute>{`${asset && quotes[asset.symbol] ? `Preço ao vivo (${quotes[asset.symbol].source})` : `Preço recolhido a ${new Date(index.updatedAt).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}. O Rumo não envia ordens a nenhuma corretora.`}</Body>
+        </>
+      ) : null}
     </ScrollView>
   );
 }

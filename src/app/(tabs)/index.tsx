@@ -14,6 +14,7 @@ import { quantityText } from '@/lib/ticket';
 import { useBotRuns } from '@/state/bots';
 import { useLive } from '@/state/live';
 import { useAllAssets, useFx, useMarketIndex } from '@/state/market';
+import { useNames } from '@/state/names';
 import { useStore } from '@/state/store';
 import { display, useTheme } from '@/theme';
 
@@ -36,6 +37,8 @@ export default function Carteira() {
     if (conta === 'real' || conta === 'simulada') update({ account: conta });
     // só quando o endereço muda
   }, [conta]);
+  const adv = state.advanced;
+  const names = useNames();
   const mode = state.account;
   const sim = mode === 'simulada';
   const { data: index, error, reload } = useMarketIndex();
@@ -65,7 +68,13 @@ export default function Carteira() {
   const live = ops.some((o) => quotes[o.symbol]);
 
   const runs = useBotRuns(state.bots);
-  const started = state.bots.length > 0 && ops.length > 0 && state.lastBackup != null;
+  const step = !ops.length
+    ? ({ n: 1, title: 'Compra a treinar', action: 'Escolher', to: '/simular' } as const)
+    : !state.bots.length
+      ? ({ n: 2, title: 'Põe bots a investir por ti', action: 'Ver bots', to: '/bot' } as const)
+      : state.lastBackup == null
+        ? ({ n: 3, title: 'Guarda os teus dados', action: 'Guardar', to: '/copia' } as const)
+        : null;
   const balance = simBalance(state.simCash, ops, fx);
   const total = (r?.value ?? 0) + (sim ? balance : 0);
   const shown = period === '0' ? curve : curve.slice(-Number(period) - 1);
@@ -94,7 +103,7 @@ export default function Carteira() {
         </View>
 
         <View>
-          <Text style={{ color: t.mute, fontSize: 14 }}>{point ? new Date(point.day * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${live ? '● Ao vivo · ' : ''}${sim ? 'Dinheiro de treino, nada é real' : 'O que registaste da tua corretora'}`}</Text>
+          <Text style={{ color: t.mute, fontSize: 14 }}>{point ? new Date(point.day * 1000).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${live ? '● Ao vivo · ' : ''}${sim ? 'Dinheiro de treino' : 'O teu dinheiro'}`}</Text>
           <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: display, fontWeight: '700', fontSize: 42, lineHeight: 50, letterSpacing: -1.2, fontVariant: ['tabular-nums'] }}>{ready ? cash(point ? line[scrub!] : total, 'EUR') : '…'}</Text>
           {shown.length > 1 ? <Text style={{ color: g.gain >= 0 ? col.up : col.down, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{`${gainText(g.gain)}${g.pct == null ? '' : ` (${signedPct(g.pct)})`}`}</Text> : null}
         </View>
@@ -102,7 +111,7 @@ export default function Carteira() {
         {shown.length > 1 ? (
           <View style={{ gap: 12 }}>
             <PriceLine values={line} onScrub={setScrub} label={`Evolução da carteira, ${shown.length} dias`} />
-            <Chips options={PERIODS} value={period} onChange={setPeriod} />
+            <Chips options={adv ? PERIODS : PERIODS.filter((p) => p.value !== '7' && p.value !== '183').map((p) => ({ ...p, label: p.value === '31' ? '1 mês' : p.value === '366' ? '1 ano' : 'Tudo' }))} value={period} onChange={setPeriod} />
           </View>
         ) : null}
 
@@ -115,15 +124,14 @@ export default function Carteira() {
         ) : null}
         {!index && !error ? <ActivityIndicator color={t.ink} /> : null}
 
-        {sim && !started ? (
-          <Card>
-            <H3>Começa por aqui</H3>
+        {sim && step ? (
+          <View style={{ backgroundColor: t.surface, borderRadius: 18, padding: 18, gap: 14 }}>
             <View>
-              <LinkRow done={state.bots.length > 0} title="Liga os bots" note="Investem sozinhos com dinheiro de treino" onPress={() => router.push('/bot')} />
-              <LinkRow done={ops.length > 0} title="Faz uma compra de treino" note={`Tens ${cash(state.simCash, 'EUR')} para gastar, a preços reais`} onPress={() => router.push('/simular')} />
-              <LinkRow done={state.lastBackup != null} title="Guarda uma cópia" note="Para não perderes nada se trocares de telemóvel" onPress={() => router.push('/copia')} />
+              <Text style={{ color: t.mute, fontSize: 13 }}>{`Passo ${step.n} de 3`}</Text>
+              <Text style={{ color: t.ink, fontSize: 20, fontWeight: '700' }}>{step.title}</Text>
             </View>
-          </Card>
+            <Button title={step.action} onPress={() => router.push(step.to)} />
+          </View>
         ) : null}
 
         {sim && state.bots.length ? (
@@ -133,7 +141,7 @@ export default function Carteira() {
               {state.bots.map((b) => {
                 const p = runs?.get(b.id)?.points.at(-1);
                 const v = p?.value ?? b.capital;
-                return <LinkRow key={b.id} title={b.name} note={`${cash(v, 'EUR')}${p ? ` · ${signedPct((v / b.capital - 1) * 100, 1)}` : ' · à espera que a bolsa abra'}`} onPress={() => router.push({ pathname: '/bot/[id]', params: { id: b.id } })} />;
+                return <LinkRow key={b.id} title={b.name} note={`${cash(v, 'EUR')}${p ? ` · ${signedPct((v / b.capital - 1) * 100, 1)}` : ' · começa na próxima sessão'}`} onPress={() => router.push({ pathname: '/bot/[id]', params: { id: b.id } })} />;
               })}
             </View>
           </Card>
@@ -141,23 +149,22 @@ export default function Carteira() {
 
         {ready && !ops.length && !sim ? (
           <Card>
-            <H3>Regista o que já compraste</H3>
-            <Body>Escreve as operações que fizeste na corretora para veres aqui o valor, o ganho e o imposto estimado.</Body>
-            <Button title="Registar operação" onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
+            <H3>Junta o que já compraste</H3>
+            <Button title="Juntar" onPress={() => router.push({ pathname: '/nova-operacao', params: { mode } })} />
           </Card>
         ) : null}
 
         {ready && (open.length || (sim && ops.length)) ? (
           <Card>
-            <H3>Investimentos</H3>
+            <H3>O que tens</H3>
             <View>
               {open.map((p) => {
                 const price = prices[p.symbol];
                 const rate = eurRate(p.currency, daySec(today), fx);
-                return <ListRow key={p.symbol} symbol={p.symbol} title={p.name} note={`${quantityText(p.quantity)} un.${price != null && rate != null && r && r.value > 0 && open.length > 1 ? ` · ${Math.round((p.quantity * price * rate * 100) / r.value)}% do investido` : ''}`} value={price == null || rate == null ? 'Sem cotação' : cash(p.quantity * price * rate, 'EUR')} change={price == null ? null : (price / p.avgPrice - 1) * 100} onPress={() => openAsset(p.symbol)} />;
+                return <ListRow key={p.symbol} symbol={p.symbol} title={names.name(p.symbol, p.name)} note={`${adv ? `${quantityText(p.quantity)} un.` : names.note(p.symbol)}${price != null && rate != null && r && r.value > 0 && open.length > 1 ? ` · ${Math.round((p.quantity * price * rate * 100) / r.value)}%` : ''}`} value={price == null || rate == null ? 'Sem cotação' : cash(p.quantity * price * rate, 'EUR')} change={price == null ? null : (price / p.avgPrice - 1) * 100} onPress={() => openAsset(p.symbol)} />;
               })}
             </View>
-            {sim ? <Row left="Dinheiro disponível" right={cash(balance, 'EUR')} /> : null}
+            {sim ? <Row left="Por investir" right={cash(balance, 'EUR')} /> : null}
           </Card>
         ) : null}
 
@@ -168,7 +175,7 @@ export default function Carteira() {
           </Card>
         ) : null}
 
-        {r && ops.length ? (
+        {adv && r && ops.length ? (
           <Card>
             <H3>Resultado</H3>
             {last ? (
@@ -186,12 +193,12 @@ export default function Carteira() {
           </Card>
         ) : null}
 
-        {recent.length ? (
+        {recent.length && (adv || !sim) ? (
           <Card>
             <H3>Atividade</H3>
             <View>
               {(all ? recent : recent.slice(0, 5)).map((o) => (
-                <ListRow key={o.id} symbol={o.symbol} title={o.name} note={`${o.side === 'compra' ? 'Compra' : 'Venda'} · ${o.date.split('-').reverse().join('/')}`} value={`${o.side === 'compra' ? '−' : '+'}${cash(o.quantity * o.price + (o.side === 'compra' ? o.fees : -o.fees), o.currency)}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} />
+                <ListRow key={o.id} symbol={o.symbol} title={names.name(o.symbol, o.name)} note={`${o.side === 'compra' ? 'Compra' : 'Venda'} · ${o.date.split('-').reverse().join('/')}`} value={`${o.side === 'compra' ? '−' : '+'}${cash(o.quantity * o.price + (o.side === 'compra' ? o.fees : -o.fees), o.currency)}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} />
               ))}
             </View>
             {recent.length > 5 && !all ? <Button ghost title={`Ver todas (${recent.length})`} onPress={() => setAll(true)} /> : null}

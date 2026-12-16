@@ -41,8 +41,8 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Carteira', tabBarIcon: ({ color }) => <PortfolioIcon color={color} /> }} />
-      <Tabs.Screen name="mercados" options={{ title: 'Mercados', tabBarIcon: ({ color }) => <SearchIcon color={color} /> }} />
+      <Tabs.Screen name="index" options={{ title: 'Início', tabBarIcon: ({ color }) => <PortfolioIcon color={color} /> }} />
+      <Tabs.Screen name="mercados" options={{ title: 'Explorar', tabBarIcon: ({ color }) => <SearchIcon color={color} /> }} />
       <Tabs.Screen name="negociar" options={{ title: 'Negociar', tabBarButton: () => <TradeButton /> }} />
       <Tabs.Screen name="bot" options={{ title: 'Bots', tabBarIcon: ({ color }) => <BotIcon color={color} /> }} />
       <Tabs.Screen name="conselheiro" options={{ title: 'Perguntar', tabBarIcon: ({ color }) => <ChatIcon color={color} /> }} />

@@ -68,10 +68,10 @@ export default function Copia() {
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
       <Card>
         <H3>Guardar</H3>
-        <Body>Guarda um ficheiro com tudo o que tens na app. Se trocares de telemóvel, é ele que traz tudo de volta.</Body>
+        <Body>Se trocares de telemóvel, este ficheiro traz tudo de volta.</Body>
         <Row left="Última cópia" right={state.lastBackup ? when(state.lastBackup) : 'nenhuma'} />
         <Button title="Guardar num ficheiro" onPress={save} />
-        <Body mute>Não tem palavra-passe, por isso guarda-o num sítio só teu. As chaves não vão incluídas.</Body>
+        <Body mute>Não tem palavra-passe: guarda-o num sítio só teu.</Body>
         <Disclosure title="O ficheiro não funciona?">
           <Body mute>Copia tudo como texto e cola numa nota.</Body>
           <Button ghost title="Copiar como texto" onPress={copy} />
@@ -81,7 +81,6 @@ export default function Copia() {
 
       <Card>
         <H3>Trazer de volta</H3>
-        <Body>Escolhe um ficheiro guardado antes. Vês o que tem dentro antes de mudares alguma coisa.</Body>
         {found ? (
           <>
             <Row left="Cópia de" right={when(found.createdAt)} />

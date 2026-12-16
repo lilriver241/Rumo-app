@@ -7,16 +7,19 @@ export const RULES = [
   {
     id: 'cruzamento',
     label: 'Tendência lenta',
+    short: 'Compra quando sobe, vende quando desce',
     about: 'Compra quando o preço anda a subir há meses e vende quando passa meses a descer. Mexe pouco. (Média de 50 dias acima da de 200.)',
   },
   {
     id: 'mm200',
     label: 'Tendência rápida',
+    short: 'Compra quando sobe, vende quando desce',
     about: 'Compra quando o preço passa acima da sua média dos últimos 10 meses e vende quando desce abaixo. Mexe mais vezes e paga mais custos. (Média de 200 dias.)',
   },
   {
     id: 'rsi',
     label: 'Comprar nas quedas',
+    short: 'Compra quando cai muito',
     about: 'Compra depois de uma queda forte e vende depois de uma subida forte. (RSI abaixo de 30 e acima de 70.)',
   },
 ] as const;

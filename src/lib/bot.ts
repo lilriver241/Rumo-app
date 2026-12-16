@@ -8,10 +8,10 @@ import { closedCandles, RuleId, RULES, ruleState } from './strategy';
 import { DIVIDEND_TAX } from './tax';
 
 export type Strategy = RuleId | 'mensal' | 'manter';
-export const STRATEGIES: { id: Strategy; label: string; about: string }[] = [
-  { id: 'manter', label: 'Comprar e manter', about: 'Investe tudo no primeiro dia, em partes iguais, e não mexe mais.' },
-  { id: 'mensal', label: 'Investir todos os meses', about: 'Divide o dinheiro em 12 partes e compra uma por mês, sem tentar adivinhar. Não vende.' },
-  ...RULES.map((r) => ({ id: r.id as Strategy, label: r.label, about: r.about })),
+export const STRATEGIES: { id: Strategy; label: string; short: string; about: string }[] = [
+  { id: 'manter', label: 'Comprar e manter', short: 'Compra uma vez e espera', about: 'Investe tudo no primeiro dia, em partes iguais, e não mexe mais.' },
+  { id: 'mensal', label: 'Investir todos os meses', short: 'Compra um pouco por mês', about: 'Divide o dinheiro em 12 partes e compra uma por mês, sem tentar adivinhar. Não vende.' },
+  ...RULES.map((r) => ({ id: r.id as Strategy, label: r.label, short: r.short, about: r.about })),
 ];
 export const MONTHS = 12;
 
@@ -249,8 +249,8 @@ export function starterBots(favorites: string[], costs: OrderCosts, today: strin
   const base = { capital: 5000, start: today, created: today, stopPct: 0, costs, endedOn: null };
   const picks = favorites.length ? favorites.slice(0, 10) : ['VWCE.DE'];
   return [
-    { ...base, id: `${stamp}`, name: 'ETF mundial, tudo de uma vez', strategy: 'manter', symbols: ['VWCE.DE'], maxLossPct: 0 },
-    { ...base, id: `${stamp + 1}`, name: 'ETF mundial, todos os meses', strategy: 'mensal', symbols: ['VWCE.DE'], maxLossPct: 0 },
-    { ...base, id: `${stamp + 2}`, name: 'Favoritos com regra', strategy: 'mm200', symbols: picks, maxLossPct: 25 },
+    { ...base, id: `${stamp}`, name: 'Mundo, de uma vez', strategy: 'manter', symbols: ['VWCE.DE'], maxLossPct: 0 },
+    { ...base, id: `${stamp + 1}`, name: 'Mundo, todos os meses', strategy: 'mensal', symbols: ['VWCE.DE'], maxLossPct: 0 },
+    { ...base, id: `${stamp + 2}`, name: 'Favoritos, compra e vende', strategy: 'mm200', symbols: picks, maxLossPct: 25 },
   ];
 }

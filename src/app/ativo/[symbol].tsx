@@ -1,4 +1,4 @@
-import { aboutAsset } from '@/lib/about';
+import { aboutAsset, riskLevel } from '@/lib/about';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
@@ -18,6 +18,7 @@ import { closedCandles, ruleById, ruleState, signals } from '@/lib/strategy';
 import { quantityText } from '@/lib/ticket';
 import { useAsset, useMarketIndex } from '@/state/market';
 import { useLive } from '@/state/live';
+import { useNames } from '@/state/names';
 import { useStore } from '@/state/store';
 import { useUserContext } from '@/state/user-context';
 import { display, useTheme } from '@/theme';
@@ -39,7 +40,7 @@ export default function Ativo() {
   const userContext = useUserContext();
   const { symbol } = useLocalSearchParams<{ symbol: string }>();
   const { data, error, loading } = useAsset(`${String(symbol).replace(/[^A-Za-z0-9.-]/g, '_')}.json`);
-  const [range, setRange] = useState<Range>('6M');
+  const [range, setRange] = useState<Range>('1A');
   const [mode, setMode] = useState<'linha' | 'velas' | 'tv'>('linha');
   const [scrub, setScrub] = useState<number | null>(null);
 
@@ -67,6 +68,8 @@ export default function Ativo() {
   const inside = ruleState(closed, state.rule).at(-1);
   const ruleText = `Regra de acompanhamento "${rule.label}" (${rule.about}) Estado no último fecho: ${inside == null ? 'sem histórico suficiente' : inside ? 'dentro' : 'fora'}.`;
 
+  const adv = state.advanced;
+  const names = useNames();
   const sim = state.account === 'simulada';
   const held = positions(state.operations.filter((o) => o.mode === state.account)).list.find((p) => p.symbol === symbol && p.quantity > 0);
   const fav = state.favorites.includes(String(symbol));
@@ -74,6 +77,7 @@ export default function Ativo() {
   const trade = (side: 'compra' | 'venda') =>
     sim ? router.push({ pathname: '/simular', params: { symbol, side } }) : router.push({ pathname: '/nova-operacao', params: { symbol, side, mode: 'real' } });
 
+  const risk = riskLevel(stats?.maxDrawdown5y ?? 0);
   const { quotes } = useLive();
   const { data: index } = useMarketIndex();
   const summary = index?.assets.find((a) => a.symbol === symbol);
@@ -111,8 +115,8 @@ export default function Ativo() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Badge symbol={data.symbol} />
                 <View style={{ flex: 1 }}>
-                  <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 18, fontWeight: '700' }}>{data.name}</Text>
-                  <Text style={{ color: t.mute, fontSize: 13 }}>{`${aboutAsset(data.symbol, data.kind)} · ${data.symbol}`}</Text>
+                  <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 18, fontWeight: '700' }}>{names.name(data.symbol, data.name)}</Text>
+                  <Text style={{ color: t.mute, fontSize: 13 }}>{adv ? `${aboutAsset(data.symbol, data.kind)} · ${data.symbol}` : names.note(data.symbol, data.kind)}</Text>
                 </View>
               </View>
               <Text style={{ color: t.ink, fontFamily: display, fontWeight: '700', fontSize: 42, lineHeight: 50, letterSpacing: -1.2, marginTop: 8, fontVariant: ['tabular-nums'] }}>{fmt(price)}</Text>
@@ -129,29 +133,34 @@ export default function Ativo() {
               ) : (
                 <CandleChart candles={view.candles} ma1={view.ma1} ma2={view.ma2} rsi={view.rsi} maLabels={view.labels} format={fmt} signals={marks} />
               )}
-              {mode === 'tv' ? null : <Chips options={RANGES.map((r) => ({ value: r, label: r }))} value={range} onChange={setRange} />}
-              <Chips options={[{ value: 'linha', label: 'Simples' }, { value: 'velas', label: 'Detalhado' }, { value: 'tv', label: 'TradingView' }] as const} value={mode} onChange={(m) => { setMode(m); setScrub(null); }} />
+              {mode === 'tv' ? null : <Chips options={RANGES.filter((r) => adv || r === '1M' || r === '1A' || r === '5A').map((r) => ({ value: r, label: adv ? r : { '1S': '1 semana', '1M': '1 mês', '6M': '6 meses', '1A': '1 ano', '5A': '5 anos' }[r] }))} value={range} onChange={setRange} />}
+              {adv ? <Chips options={[{ value: 'linha', label: 'Simples' }, { value: 'velas', label: 'Detalhado' }, { value: 'tv', label: 'TradingView' }] as const} value={mode} onChange={(m) => { setMode(m); setScrub(null); }} /> : null}
               {mode === 'velas' ? <Body mute>{`▲ a regra "${rule.label}" mandou entrar, ▼ mandou sair. Linhas amarela e azul: médias móveis.`}</Body> : null}
-              <Body mute>{quote && quote.price === now ? `● Ao vivo, ${quote.source}, ${new Date(quote.time).toLocaleTimeString('pt-PT')}. O gráfico de velas usa fechos diários.` : priceLabel(data)}</Body>
+              {!adv ? null : <Body mute>{quote && quote.price === now ? `● Ao vivo, ${quote.source}, ${new Date(quote.time).toLocaleTimeString('pt-PT')}. O gráfico de velas usa fechos diários.` : priceLabel(data)}</Body>}
             </View>
 
             {held ? (
               <Card>
-                <H3>{sim ? 'A tua posição de treino' : 'A tua posição'}</H3>
+                <H3>O que tens</H3>
                 <Row left="Valor" right={cash(held.quantity * now, held.currency)} strong />
                 <Row left="Ganho" right={`${signedPct((now / held.avgPrice - 1) * 100)} (${held.quantity * now >= held.cost ? '+' : '−'}${cash(Math.abs(held.quantity * now - held.cost), held.currency)})`} />
-                <Row left="Unidades" right={quantityText(held.quantity)} />
-                <Row left="Preço médio, com custos" right={fmt(held.avgPrice)} />
+                {adv ? <Row left="Unidades" right={quantityText(held.quantity)} /> : null}
+                {adv ? <Row left="Preço médio, com custos" right={fmt(held.avgPrice)} /> : null}
               </Card>
             ) : null}
 
             <Card>
-              <H3>Em poucas palavras</H3>
-              {stats.change1y != null ? <Body>{`No último ano ${stats.change1y >= 0 ? 'subiu' : 'desceu'} ${pct(Math.abs(stats.change1y), 0)}. Quem tinha 1000 € ficou com cerca de ${`${Math.round(1000 * (1 + stats.change1y / 100))} €`}.`}</Body> : null}
-              <Body>{`A pior queda em 5 anos foi de ${pct(Math.abs(stats.maxDrawdown5y), 0)}: 1000 € chegaram a valer ${`${Math.round(1000 * (1 + stats.maxDrawdown5y / 100))} €`}. Pode voltar a acontecer, ou ser pior.`}</Body>
-              {data.currency !== 'EUR' ? <Body mute>Contas na moeda do ativo, sem o efeito do câmbio.</Body> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <H3>{`Risco ${['baixo', 'médio', 'alto'][risk - 1]}`}</H3>
+                <View accessible={false} style={{ flexDirection: 'row', gap: 4 }}>
+                  {[1, 2, 3].map((i) => <View key={i} style={{ width: 28, height: 8, borderRadius: 4, backgroundColor: i <= risk ? t.ink : t.rule }} />)}
+                </View>
+              </View>
+              <Body>{`Na pior queda em 5 anos, 1000 € passaram a ${Math.round(1000 * (1 + stats.maxDrawdown5y / 100))} €.`}</Body>
             </Card>
 
+            {adv ? (
+              <>
             <View>
               <Disclosure title="Todos os números">
                 <Row left="Desde o fecho anterior" right={signedPct(summary?.prevClose ? (now / summary.prevClose - 1) * 100 : stats.change1d)} />
@@ -174,6 +183,8 @@ export default function Ativo() {
               placeholder="Pergunta o que quiseres sobre este ativo"
               firstMessage={(q) => `Dados do ativo (fecho diário):\n${describeForAI(data, data.candles)}\n${ruleText}\n\nContexto da pessoa:\n${userContext()}\n\nPedido: ${q}`}
             />
+              </>
+            ) : null}
           </>
         ) : null}
       </ScrollView>
@@ -190,7 +201,7 @@ export default function Ativo() {
               <Button title={sim ? 'Comprar' : 'Registar compra'} onPress={() => trade('compra')} />
             </View>
           </View>
-          <Text style={{ color: t.mute, fontSize: 12, textAlign: 'center' }}>{sim ? 'Dinheiro de treino, nada é real' : 'Só regista. A ordem dás tu na corretora.'}</Text>
+          <Text style={{ color: t.mute, fontSize: 12, textAlign: 'center' }}>{sim ? 'Dinheiro de treino' : 'Só regista, não compra'}</Text>
         </View>
       ) : null}
     </View>

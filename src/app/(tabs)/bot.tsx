@@ -25,12 +25,11 @@ export default function Bots() {
     <Screen title="Bots">
       {!state.bots.length ? (
         <Card>
-          <H3>Deixa três bots treinar por ti</H3>
-          <Body>Cada um recebe 5000 € de treino e investe à sua maneira, a preços reais. Daqui a uns meses vês qual se portou melhor.</Body>
+          <H3>Três bots, três maneiras de investir</H3>
+          <Body>Cada um começa com 5000 € de treino.</Body>
           <Button title="Ligar os 3 bots" onPress={autopilot} />
         </Card>
       ) : null}
-      {ranked.length > 1 ? <Body mute>O melhor aparece primeiro.</Body> : null}
       {ranked.map((b) => {
         const r = runs?.get(b.id);
         const p = r?.points[r.points.length - 1];
@@ -43,7 +42,7 @@ export default function Bots() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: t.ink, fontSize: 18, fontWeight: '700' }}>{b.name}</Text>
-                <Text style={{ color: t.mute, fontSize: 13 }}>{`${strategyOf(b.strategy).label} · ${b.symbols.length} ${b.symbols.length === 1 ? 'ativo' : 'ativos'}`}</Text>
+                <Text style={{ color: t.mute, fontSize: 13 }}>{strategyOf(b.strategy).short}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={{ color: t.ink, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{cash(value, 'EUR')}</Text>
@@ -56,16 +55,15 @@ export default function Bots() {
                 <PriceLine values={line} height={90} label={`Evolução de ${b.name}`} />
               </View>
             ) : null}
-            <Text style={{ color: t.ink, fontSize: 14 }}>{r?.stopped ?? (r?.next.length ? `Na próxima sessão quer fazer ${r.next.length === 1 ? '1 operação' : `${r.next.length} operações`} ›` : p ? 'Não quer mexer em nada ›' : 'À espera que a bolsa abra ›')}</Text>
+            <Text style={{ color: t.ink, fontSize: 14 }}>{r?.stopped ?? (r && !p ? 'Começa na próxima sessão' : r?.next.length ? 'Vai mexer na próxima sessão' : 'Sem mudanças')}</Text>
           </Pressable>
         );
       })}
       <View>
-        <LinkRow title="Criar o meu bot" note="Escolhes tu a estratégia e os ativos" onPress={() => router.push('/bot/novo')} />
-        <LinkRow title="Que estratégia rendeu mais?" note="Compara todas nos últimos 3 anos" onPress={() => router.push('/bot/comparar')} />
-        <LinkRow title="Sinais" note="O que cada regra faria agora em cada ativo" onPress={() => router.push('/sinais')} />
+        <LinkRow title="Criar o meu bot" onPress={() => router.push('/bot/novo')} />
+        {state.advanced ? <LinkRow title="Que estratégia rendeu mais?" note="Compara todas nos últimos 3 anos" onPress={() => router.push('/bot/comparar')} /> : null}
+        {state.advanced ? <LinkRow title="Sinais" note="O que cada regra faria agora em cada ativo" onPress={() => router.push('/sinais')} /> : null}
       </View>
-      <Body mute>Os bots só usam dinheiro de treino.</Body>
     </Screen>
   );
 }

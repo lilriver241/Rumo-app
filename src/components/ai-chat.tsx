@@ -6,6 +6,7 @@ import { Body, Button, Card, H3, LinkRow } from '@/components/ui';
 import { aiErrorMessage, askClaude, ChatMessage, promptToPaste } from '@/lib/ai';
 import { copyText } from '@/state/backup-file';
 import { useApiKey } from '@/state/secrets';
+import { useStore } from '@/state/store';
 import { noOutline, useTheme } from '@/theme';
 
 type Turn = { role: 'user' | 'assistant'; text: string };
@@ -30,6 +31,7 @@ export function AiChat({
 }) {
   const t = useTheme();
   const { key } = useApiKey();
+  const { state } = useStore();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [convo, setConvo] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
@@ -70,7 +72,7 @@ export function AiChat({
                 {copied?.q !== q ? null : copied.ok ? (
                   <View accessibilityRole="alert" style={{ backgroundColor: t.surface, borderRadius: 16, padding: 16, gap: 10, marginBottom: 12 }}>
                     <Text style={{ color: t.ink, fontSize: 16, fontWeight: '700' }}>Pergunta copiada</Text>
-                    <Body>Abre o Claude, toca na caixa de texto, escolhe Colar e envia.</Body>
+                    <Body>No Claude, cola e envia.</Body>
                     <Button title="Abrir o Claude" onPress={() => Linking.openURL('https://claude.ai/new')} />
                   </View>
                 ) : (
@@ -79,8 +81,8 @@ export function AiChat({
               </View>
             ))}
           </View>
-          <Body mute>É grátis. O texto leva as tuas posições e os teus bots; podes apagá-los antes de enviar.</Body>
-          <LinkRow title="Receber a resposta aqui, sem copiar" note="Precisa de uma chave paga da Anthropic" onPress={() => router.push('/ia')} />
+          <Body mute>Leva os teus investimentos no texto.</Body>
+          {state.advanced ? <LinkRow title="Receber a resposta aqui, sem copiar" note="Precisa de uma chave paga da Anthropic" onPress={() => router.push('/ia')} /> : null}
         </>
       ) : (
         <>

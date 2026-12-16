@@ -2,7 +2,7 @@
 const ABOUT: Record<string, string> = {
   'VWCE.DE': 'ETF do mundo inteiro',
   'IUSQ.DE': 'ETF do mundo inteiro',
-  'IWDA.AS': 'ETF dos países ricos',
+  'IWDA.AS': 'ETF de países desenvolvidos',
   'SXR8.DE': 'ETF das 500 grandes dos EUA',
   'VUAA.DE': 'ETF das 500 grandes dos EUA',
   'SXRV.DE': 'ETF de tecnologia dos EUA',
@@ -65,3 +65,23 @@ const ABOUT: Record<string, string> = {
 };
 
 export const aboutAsset = (symbol: string, kind = '') => ABOUT[symbol] ?? kind;
+
+/** Nomes fáceis para os fundos, cujo nome oficial não diz nada a quem começa. */
+const EASY: Record<string, string> = {
+  'VWCE.DE': 'Mundo inteiro',
+  'IUSQ.DE': 'Mundo inteiro (iShares)',
+  'IWDA.AS': 'Países desenvolvidos',
+  'SXR8.DE': '500 grandes dos EUA',
+  'VUAA.DE': '500 grandes dos EUA (Vanguard)',
+  'SXRV.DE': 'Tecnologia dos EUA',
+  'EMIM.AS': 'Países emergentes',
+  'MEUD.PA': 'Europa',
+  'VAGF.DE': 'Obrigações do mundo',
+  'XEON.DE': 'Juros em euros',
+  '4GLD.DE': 'Ouro',
+};
+export const easyName = (symbol: string, name: string) => EASY[symbol] ?? name;
+export const easyNote = (symbol: string, kind = '') => (EASY[symbol] ? `ETF · ${symbol.split('.')[0]}` : aboutAsset(symbol, kind));
+
+/** Nível de risco pela pior queda que já houve: serve para comparar ativos, não prevê nada. */
+export const riskLevel = (worstDropPct: number) => (Math.abs(worstDropPct) < 15 ? 1 : Math.abs(worstDropPct) < 35 ? 2 : 3);

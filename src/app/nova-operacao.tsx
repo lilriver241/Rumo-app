@@ -95,7 +95,7 @@ export default function NovaOperacao() {
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 18, maxWidth: 560, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-        <Body mute>{mode === 'real' ? 'Escreve aqui o que já compraste ou vendeste na corretora.' : 'Escreve aqui uma compra ou venda passada da conta de treino.'}</Body>
+        <Body mute>{mode === 'real' ? 'O que já compraste ou vendeste na corretora.' : 'Uma compra ou venda de treino já passada.'}</Body>
         <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
           <Segmented<Operation['side']> value={side} onChange={setSide} options={[{ value: 'compra', label: 'Compra' }, { value: 'venda', label: 'Venda' }]} />
           <Segmented<OperationMode> value={mode} onChange={setMode} options={[{ value: 'real', label: 'Real' }, { value: 'simulada', label: 'Treino' }]} />
@@ -114,7 +114,7 @@ export default function NovaOperacao() {
         {error ? <Text accessibilityRole="alert" style={{ color: t.warn, fontSize: 14 }}>{error}</Text> : null}
         <Button title="Guardar operação" onPress={save} />
           </>
-        ) : index ? <Body mute>Escolhe o ativo para continuares.</Body> : null}
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -25,6 +25,8 @@ export interface AppState {
   orderCosts: OrderCosts;
   /** Quando guardou a última cópia de segurança. */
   lastBackup: string | null;
+  /** Mostra também a parte técnica: regras, velas, TradingView, custos ao pormenor. Desligado, fica só o essencial. */
+  advanced: boolean;
   /** O que decidiu em cada sinal. */
   signalDecisions: Record<string, 'segui' | 'ignorei'>;
 }
@@ -39,6 +41,7 @@ export const INITIAL_STATE: AppState = {
   simCash: 10_000,
   orderCosts: DEFAULT_COSTS,
   lastBackup: null,
+  advanced: false,
   signalDecisions: {},
 };
 

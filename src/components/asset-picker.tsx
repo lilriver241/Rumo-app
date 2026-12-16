@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Badge } from '@/components/asset-row';
-import { aboutAsset } from '@/lib/about';
 import { money } from '@/lib/format';
 import { AssetSummary, searchAssets } from '@/lib/market';
+import { useNames } from '@/state/names';
 import { noOutline, useTheme } from '@/theme';
 
 export function SearchField({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
@@ -25,6 +25,7 @@ export function SearchField({ value, onChange, autoFocus }: { value: string; onC
 /** Mostra o ativo escolhido e, ao tocar, uma pesquisa para o trocar. `first` aparece no topo enquanto não se escreve. */
 export function AssetPicker({ assets, value, onChange, first }: { assets: AssetSummary[]; value: string | null; onChange: (symbol: string) => void; first: string[] }) {
   const t = useTheme();
+  const n = useNames();
   const chosen = assets.find((a) => a.symbol === value);
   const [open, setOpen] = useState(!chosen);
   const [q, setQ] = useState('');
@@ -33,8 +34,8 @@ export function AssetPicker({ assets, value, onChange, first }: { assets: AssetS
     <Pressable key={a.symbol} onPress={onPress} accessibilityRole="button" accessibilityLabel={a.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}>
       <Badge symbol={a.symbol} size={36} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{a.name}</Text>
-        <Text numberOfLines={1} style={{ color: t.mute, fontSize: 13 }}>{`${money(a.last, a.currency)} · ${aboutAsset(a.symbol, a.kind)}`}</Text>
+        <Text numberOfLines={1} style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{n.name(a.symbol, a.name)}</Text>
+        <Text numberOfLines={1} style={{ color: t.mute, fontSize: 13 }}>{`${money(a.last, a.currency)} · ${n.note(a.symbol, a.kind)}`}</Text>
       </View>
       <Text style={{ color: t.mute, fontSize: 14, fontWeight: '600' }}>{right}</Text>
     </Pressable>

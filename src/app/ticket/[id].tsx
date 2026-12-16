@@ -8,6 +8,7 @@ import { daySec, eurRate, positions } from '@/lib/portfolio';
 import { quantityText, ticketNumber, ticketText, ticketTotal } from '@/lib/ticket';
 import { shareText } from '@/state/backup-file';
 import { useFx, useMarketIndex } from '@/state/market';
+import { useNames } from '@/state/names';
 import { useStore } from '@/state/store';
 import { display, useTheme } from '@/theme';
 
@@ -28,6 +29,8 @@ export default function Ticket() {
   const t = useTheme();
   const col = useCandleColors();
   const { state, update } = useStore();
+  const adv = state.advanced;
+  const names = useNames();
   const [ask, setAsk] = useState(false);
   const { id, novo } = useLocalSearchParams<{ id: string; novo?: string }>();
   const { data: index } = useMarketIndex();
@@ -38,8 +41,8 @@ export default function Ticket() {
   if (!o)
     return (
       <View style={{ padding: 20, gap: 12 }}>
-        <Body>Este ticket já não existe. A operação pode ter sido apagada.</Body>
-        <Button title="Ir para a carteira" onPress={() => router.dismissTo('/')} />
+        <Body>Esta operação já não existe.</Body>
+        <Button title="Ir para o início" onPress={() => router.dismissTo('/')} />
       </View>
     );
 
@@ -68,8 +71,20 @@ export default function Ticket() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-      {novo ? <Text accessibilityRole="alert" style={{ color: t.brand, fontSize: 16, fontWeight: '600' }}>{sim ? `${buy ? 'Compra feita' : 'Venda feita'}. Já está na tua conta de treino.` : 'Operação registada na tua carteira.'}</Text> : null}
-
+      {adv ? null : (
+        <View style={{ alignItems: 'center', gap: 6, paddingVertical: 28 }}>
+          <View accessible={false} style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+            <Text style={{ color: t.bg, fontSize: 30, fontWeight: '700' }}>✓</Text>
+          </View>
+          <Text accessibilityRole={novo ? 'alert' : undefined} style={{ color: t.mute, fontSize: 16 }}>{buy ? 'Compraste' : 'Vendeste'}</Text>
+          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: display, fontSize: 28, fontWeight: '700', textAlign: 'center' }}>{names.name(o.symbol, o.name)}</Text>
+          <Text style={{ color: t.ink, fontSize: 20, fontWeight: '600' }}>{totalEur == null ? cash(total, o.currency) : cash(totalEur, 'EUR')}</Text>
+          <Text style={{ color: t.mute, fontSize: 13 }}>{sim ? 'Dinheiro de treino' : 'Registo teu'}</Text>
+        </View>
+      )}
+      {adv ? (
+        <>
+      {novo ? <Text accessibilityRole="alert" style={{ color: t.brand, fontSize: 16, fontWeight: '600' }}>{sim ? `${buy ? 'Compra feita' : 'Venda feita'}` : 'Registado'}</Text> : null}
       <View style={{ borderWidth: 1, borderColor: t.rule, borderRadius: 16, overflow: 'hidden', backgroundColor: t.surface }}>
         <View style={{ backgroundColor: sim ? t.warn : t.brandBg, paddingVertical: 8, paddingHorizontal: 18 }}>
           <Text style={{ color: sim ? t.bg : t.onBrand, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{sim ? 'Treino, sem dinheiro real' : 'Registo pessoal'}</Text>
@@ -109,15 +124,17 @@ export default function Ticket() {
             </>
           ) : null}
           <Text style={{ color: t.ink, fontSize: 13, marginTop: 8, fontVariant: ['tabular-nums'] }}>{`N.º ${ticketNumber(o)}`}</Text>
-          <Text style={{ color: t.mute, fontSize: 12, textAlign: 'center' }}>Não é um comprovativo de uma corretora.</Text>
+          <Text style={{ color: t.mute, fontSize: 12, textAlign: 'center' }}>Não é de uma corretora</Text>
         </View>
       </View>
+        </>
+      ) : null}
 
-      <Button title="Ver carteira" onPress={() => router.dismissTo({ pathname: '/', params: { conta: o.mode } })} />
-      {held > 0 ? <Button ghost title={sim ? 'Vender' : 'Registar venda'} onPress={() => (sim ? router.push({ pathname: '/simular', params: { symbol: o.symbol, side: 'venda' } }) : router.push({ pathname: '/nova-operacao', params: { symbol: o.symbol, side: 'venda', mode: o.mode } }))} /> : null}
-      <Button ghost title="Partilhar" onPress={share} />
+      <Button title="Ver o que tenho" onPress={() => router.dismissTo({ pathname: '/', params: { conta: o.mode } })} />
+      {held > 0 && (adv || !novo) ? <Button ghost title={sim ? 'Vender' : 'Registar venda'} onPress={() => (sim ? router.push({ pathname: '/simular', params: { symbol: o.symbol, side: 'venda' } }) : router.push({ pathname: '/nova-operacao', params: { symbol: o.symbol, side: 'venda', mode: o.mode } }))} /> : null}
+      {adv ? <Button ghost title="Partilhar" onPress={share} /> : null}
       {msg ? <Body mute>{msg}</Body> : null}
-      <Button ghost title={ask ? 'Confirmar: apagar esta operação' : 'Apagar operação'} onPress={remove} />
+      <Button ghost title={ask ? 'Confirmar' : novo && !adv ? 'Anular' : 'Apagar'} onPress={remove} />
     </ScrollView>
   );
 }
