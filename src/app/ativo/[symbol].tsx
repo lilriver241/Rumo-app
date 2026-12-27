@@ -13,10 +13,11 @@ import { TradingView } from '@/components/tradingview';
 import { Body, Button, Card, Chips, Disclosure, H3, Row } from '@/components/ui';
 import { cash, money, pct, signedPct } from '@/lib/format';
 import { AssetData, assetStats, describeForAI, Range, RANGES, rsi, sliceRange, sma, toWeekly } from '@/lib/market';
-import { positions } from '@/lib/portfolio';
+import { daySec, positions } from '@/lib/portfolio';
+import { correlationWord, eurCloses, versusMarket } from '@/lib/risk';
 import { closedCandles, ruleById, ruleState, signals } from '@/lib/strategy';
 import { quantityText } from '@/lib/ticket';
-import { useAsset, useMarketIndex } from '@/state/market';
+import { useAsset, useFx, useMarketIndex } from '@/state/market';
 import { useLive } from '@/state/live';
 import { useNames } from '@/state/names';
 import { useStore } from '@/state/store';
@@ -30,6 +31,7 @@ function priceLabel(d: AssetData): string {
   return d.lastClosed === false ? `Sessão de ${day} ainda aberta. Preço recolhido a ${at}.` : `Fecho de ${day}. Recolhido a ${at}.`;
 }
 
+const MARKET = 'VWCE.DE';
 const QUICK = ['Quanto poderia perder num ano mau?', 'Sobrepõe-se ao que já tenho?', 'Há alternativa mais diversificada ou barata?'];
 
 export default function Ativo() {
@@ -69,6 +71,15 @@ export default function Ativo() {
   const ruleText = `Regra de acompanhamento "${rule.label}" (${rule.about}) Estado no último fecho: ${inside == null ? 'sem histórico suficiente' : inside ? 'dentro' : 'fora'}.`;
 
   const adv = state.advanced;
+  const { data: world } = useAsset(adv && symbol !== MARKET ? `${MARKET}.json` : null);
+  const { data: fxData } = useFx();
+  const vs = useMemo(() => {
+    const m = world;
+    if (!data || !m || !fxData) return null;
+    const fx = fxData.usdPerEur;
+    const end = data.candles[data.candles.length - 1][0];
+    return versusMarket(eurCloses(data.candles, data.currency, fx), eurCloses(m.candles, m.currency, fx), daySec(new Date(end * 1000).toISOString().slice(0, 10)) - 3 * 365 * 86400);
+  }, [data, world, fxData]);
   const names = useNames();
   const sim = state.account === 'simulada';
   const held = positions(state.operations.filter((o) => o.mode === state.account)).list.find((p) => p.symbol === symbol && p.quantity > 0);
@@ -170,6 +181,8 @@ export default function Ativo() {
                 <Row left="Volatilidade (o que costuma oscilar num ano)" right={pct(stats.volatility1y)} />
                 <Row left="RSI (abaixo de 30, caiu muito; acima de 70, subiu muito)" right={stats.rsi14 == null ? '—' : stats.rsi14.toFixed(0)} />
                 <Row left="Tendência" right={stats.trend} />
+                {vs ? <Row left="Beta face ao mundo (VWCE): quanto costuma mexer quando o mundo mexe 1%" right={vs.beta.toLocaleString('pt-PT', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} /> : null}
+                {vs ? <Row left={`Correlação com o mundo: ${correlationWord(vs.correlation)}`} right={vs.correlation.toLocaleString('pt-PT', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} /> : null}
               </Disclosure>
               <Disclosure title="E se tivesses seguido uma regra?">
                 <RuleTest candles={closed} kind={data.kind} dividends={data.dividends} />

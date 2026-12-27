@@ -9,7 +9,7 @@ export type Article = {
   minutes: number;
   body: string;
   /** Atalho para a ferramenta da app que põe o artigo em prática. */
-  action?: { label: string; href: '/mercados' };
+  action?: { label: string; href: '/mercados' | '/' };
   questions: string[];
   updated: string;
 };
@@ -77,6 +77,44 @@ Para quem está a construir património, a acumulação costuma ser mais eficien
 Um ETF não está coberto pelo Fundo de Garantia de Depósitos. O risco é o do mercado: num ano mau, um ETF global pode cair 20% a 30%. O Sistema de Indemnização aos Investidores (até 25 000 €) só cobre falhas da corretora, não as quedas da bolsa.`,
     action: { label: 'Ver ETF nos mercados', href: '/mercados' },
     questions: ['VWCE ou IWDA, qual é a diferença?', 'Quanto posso perder num ETF global num ano mau?'],
+    updated: 'dezembro de 2026',
+  },
+  {
+    id: 'covariancia',
+    category: 'Investir',
+    title: 'Porque juntar ativos baixa o risco',
+    summary: 'Covariância, correlação e beta: como os ativos se mexem juntos e o que isso faz à tua carteira.',
+    minutes: 3,
+    body: `**Volatilidade: quanto um ativo oscila**
+Mede o quanto o preço costuma afastar-se da sua média. Uma volatilidade de 30% quer dizer que, num ano normal, subir ou descer 30% não é nada de especial.
+
+**Covariância: se dois ativos se mexem juntos**
+Para cada semana, vê-se se os dois estiveram acima ou abaixo do seu retorno médio e multiplicam-se os desvios. Se costumam estar do mesmo lado, a covariância é positiva. Se um sobe quando o outro desce, é negativa. Se não há relação, anda perto de zero.
+
+**Correlação: a mesma ideia, numa escala de −1 a +1**
+A covariância cresce com a volatilidade, por isso é difícil comparar pares diferentes. A correlação divide-a pela volatilidade de cada um:
+- +1: sobem e descem sempre juntos.
+- 0: cada um para seu lado.
+- −1: sempre em sentidos opostos.
+
+**O que isto faz à carteira**
+Metade em cada um de dois ativos que oscilam 30% por ano:
+- Correlação +1: a carteira oscila **30%**. Não ganhas nada em misturar.
+- Correlação 0,5: cerca de **26%**.
+- Correlação 0: cerca de **21%**.
+- Correlação −1: **0%**, as oscilações anulam-se (quase nunca acontece).
+O ganho esperado é a média dos dois, mas o risco fica abaixo da média. É isto a diversificação.
+
+**Beta: quanto mexes quando o mercado mexe**
+O beta compara um ativo com o mercado (na app, o ETF mundial VWCE). Beta 1,4 quer dizer que, em média, quando o mundo sobe ou desce 1%, esse ativo mexe 1,4%. Beta abaixo de 1 é mais calmo do que o mercado.
+
+**Cuidados**
+- Os números vêm do passado. Nas crises, as correlações costumam subir: muita coisa cai ao mesmo tempo.
+- Duas ações tecnológicas americanas, ou um ETF do S&P 500 e outro mundial, mexem-se quase sempre juntos. Ter mais nomes não é o mesmo que estar diversificado.
+
+Na Carteira, o cartão "Como a carteira oscila" faz estas contas com o que tens, com retornos semanais em euros.`,
+    action: { label: 'Ver a minha carteira', href: '/' },
+    questions: ['Os meus ativos estão bem diversificados?', 'O que juntaria à minha carteira para baixar a correlação?'],
     updated: 'dezembro de 2026',
   },
   {

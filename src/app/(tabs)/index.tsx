@@ -6,6 +6,7 @@ import { AssetRow, ListRow, openAsset } from '@/components/asset-row';
 import { useCandleColors } from '@/components/candles';
 import { SettingsIcon } from '@/components/icons';
 import { PriceLine } from '@/components/price-line';
+import { RiskCard } from '@/components/risk-card';
 import { Body, Button, Card, Chips, Disclosure, H3, LinkRow, Row, Segmented } from '@/components/ui';
 import { cash, signedPct } from '@/lib/format';
 import { todayIso } from '@/lib/input';
@@ -86,6 +87,7 @@ export default function Carteira() {
   const g = periodGain(fromStart ? [{ day: 0, value: 0, invested: 0, benchmark: 0 }, ...upTo] : upTo, sim && shown[0] ? state.simCash - (fromStart ? 0 : shown[0].invested) : 0);
   const point = scrub == null ? null : shown[scrub];
   const open = positions(ops).list.filter((p) => p.quantity > 0);
+  const weights = Object.fromEntries(open.map((p) => [p.symbol, p.quantity * (prices[p.symbol] ?? 0) * (eurRate(p.currency, daySec(today), fx) ?? 0)]));
   const favorites = (index?.assets ?? []).filter((a) => state.favorites.includes(a.symbol));
   const last = curve[curve.length - 1];
   const vsWorld = last ? last.value - last.benchmark : 0;
@@ -167,6 +169,8 @@ export default function Carteira() {
             {sim ? <Row left="Por investir" right={cash(balance, 'EUR')} /> : null}
           </Card>
         ) : null}
+
+        {ready && assets && open.length ? <RiskCard assets={assets} weights={weights} fx={fx} today={today} market={BENCHMARK} name={(sym) => names.name(sym, open.find((p) => p.symbol === sym)?.name ?? sym)} advanced={adv} /> : null}
 
         {favorites.length ? (
           <Card>
