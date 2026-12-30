@@ -4,14 +4,22 @@
 import { AssetData } from './market';
 import { OrderCosts, simulateOrder } from './order';
 import { daySec, eurRate, Serie, valueAt } from './portfolio';
+import { pickSize, quantumPick } from './quantum';
+import { eurCloses } from './risk';
 import { closedCandles, RuleId, RULES, ruleState } from './strategy';
 import { DIVIDEND_TAX } from './tax';
 
-export type Strategy = RuleId | 'mensal' | 'manter';
+export type Strategy = RuleId | 'mensal' | 'manter' | 'quantico';
 export const STRATEGIES: { id: Strategy; label: string; short: string; about: string }[] = [
   { id: 'manter', label: 'Comprar e manter', short: 'Compra uma vez e espera', about: 'Investe tudo no primeiro dia, em partes iguais, e não mexe mais.' },
   { id: 'mensal', label: 'Investir todos os meses', short: 'Compra um pouco por mês', about: 'Divide o dinheiro em 12 partes e compra uma por mês, sem tentar adivinhar. Não vende.' },
   ...RULES.map((r) => ({ id: r.id as Strategy, label: r.label, short: r.short, about: r.about })),
+  {
+    id: 'quantico',
+    label: 'Bot quântico',
+    short: 'Escolhe metade dos ativos uma vez por mês',
+    about: 'Uma vez por mês, um otimizador de inspiração quântica (o problema escrito como QUBO e resolvido por recozimento simulado) escolhe metade dos ativos, com o melhor equilíbrio entre o que subiram no último ano e o risco de se mexerem juntos. Vende os que saem e compra os que entram, em partes iguais. Corre no telemóvel: não usa um computador quântico verdadeiro.',
+  },
 ];
 export const MONTHS = 12;
 
@@ -91,7 +99,8 @@ export function runBot(bot: Bot, all: AssetData[], fx: Serie): BotRun {
       {
         a,
         candles,
-        state: bot.strategy === 'mensal' || bot.strategy === 'manter' ? null : ruleState(candles, bot.strategy),
+        state: bot.strategy === 'mensal' || bot.strategy === 'manter' || bot.strategy === 'quantico' ? null : ruleState(candles, bot.strategy),
+        eur: bot.strategy === 'quantico' ? eurCloses(candles, a.currency, fx) : [],
         at: new Map(candles.map((c, i) => [dayOf(c[0]), i])),
         closes: candles.map((c) => [c[0], c[4]] as [number, number]),
         divs: new Map((a.dividends ?? []).map(([t, v]) => [dayOf(t), v])),
@@ -118,12 +127,31 @@ export function runBot(bot: Bot, all: AssetData[], fx: Serie): BotRun {
   let halted = false;
   let peak = bot.capital;
   const month = (d: number) => new Date(d * 1000).toISOString().slice(0, 7);
+  // bot quântico: escolha do mês, feita com os fechos antes do dia `d`
+  const k = pickSize(n);
+  let pickMonth = '';
+  let pickCache: { d: number; chosen: Set<string> | null } = { d: -1, chosen: null };
+  const pick = (d: number) => {
+    if (pickCache.d !== d) {
+      const p = quantumPick(assets.map((x) => x.eur), d, k);
+      pickCache = { d, chosen: p ? new Set(p.chosen.map((i) => assets[i].a.symbol)) : null };
+    }
+    return pickCache.chosen;
+  };
 
   /** O que a estratégia quer para um ativo, sabendo só o que havia até ao fecho `i`. */
-  const decide = (x: (typeof assets)[number], i: number, d: number): { side: 'compra' | 'venda'; reason: string } | null => {
-    if (halted) return x.qty ? { side: 'venda', reason: `Perda máxima de ${bot.maxLossPct}% atingida` } : null;
-    if (x.qty && bot.stopPct > 0 && i >= 0 && x.candles[i][4] <= x.entry * (1 - bot.stopPct / 100)) return { side: 'venda', reason: `Caiu ${bot.stopPct}% desde a compra` };
+  const decide = (x: (typeof assets)[number], i: number, d: number): { side: 'compra' | 'venda'; reason: string; brake?: true } | null => {
+    if (halted) return x.qty ? { side: 'venda', reason: `Perda máxima de ${bot.maxLossPct}% atingida`, brake: true } : null;
+    if (x.qty && bot.stopPct > 0 && i >= 0 && x.candles[i][4] <= x.entry * (1 - bot.stopPct / 100)) return { side: 'venda', reason: `Caiu ${bot.stopPct}% desde a compra`, brake: true };
     if (bot.strategy === 'manter') return !x.monthsDone && !x.blocked ? { side: 'compra', reason: 'Compra inicial' } : null;
+    if (bot.strategy === 'quantico') {
+      if (pickMonth === month(d)) return null;
+      const chosen = pick(d);
+      if (!chosen) return null;
+      x.blocked = false;
+      if (chosen.has(x.a.symbol)) return x.qty ? null : { side: 'compra', reason: 'O otimizador quântico escolheu-o este mês' };
+      return x.qty ? { side: 'venda', reason: 'Saiu da escolha do otimizador quântico' } : null;
+    }
     if (bot.strategy === 'mensal') return x.monthsDone < MONTHS && x.lastMonth !== month(d) && !x.blocked ? { side: 'compra', reason: `Compra mensal ${x.monthsDone + 1} de ${MONTHS}` } : null;
     const inside = i >= 0 ? x.state![i] : null;
     if (inside === false) x.blocked = false;
@@ -131,7 +159,7 @@ export function runBot(bot: Bot, all: AssetData[], fx: Serie): BotRun {
     if (!x.qty && inside === true && !x.blocked) return { side: 'compra', reason: 'A regra mandou entrar' };
     return null;
   };
-  const budget = (d: number) => (bot.strategy === 'mensal' ? bot.capital / n / MONTHS : equity(d) / n);
+  const budget = (d: number) => (bot.strategy === 'mensal' ? bot.capital / n / MONTHS : equity(d) / (bot.strategy === 'quantico' ? k : n));
 
   for (const d of days) {
     const open = assets.filter((x) => x.at.has(d));
@@ -148,7 +176,7 @@ export function runBot(bot: Bot, all: AssetData[], fx: Serie): BotRun {
       if (!o) continue;
       run.cash += o.totalEur;
       run.trades.push({ day: d, symbol: x.a.symbol, name: x.a.name, currency: x.a.currency, side: 'venda', quantity: x.qty, price: o.execPrice, totalEur: o.totalEur, reason: plan!.reason, gainEur: o.totalEur - x.cost });
-      if (!plan!.reason.startsWith('A regra')) x.blocked = true;
+      if (plan!.brake) x.blocked = true;
       x.qty = 0;
       x.cost = 0;
     }
@@ -172,6 +200,7 @@ export function runBot(bot: Bot, all: AssetData[], fx: Serie): BotRun {
           holdCash -= o.totalEur;
         }
       }
+    if (bot.strategy === 'quantico' && open.length && pickMonth !== month(d) && pick(d)) pickMonth = month(d);
     const value = equity(d);
     peak = Math.max(peak, value);
     run.worstPct = Math.min(run.worstPct, (value / peak - 1) * 100);

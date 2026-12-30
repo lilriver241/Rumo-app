@@ -54,7 +54,7 @@ export default function NovoBot() {
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 28, maxWidth: 640, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
       <Card>
         <H3>Como?</H3>
-        <RadioList options={STRATEGIES.filter((s) => adv || s.id === strategy || ['manter', 'mensal', 'cruzamento'].includes(s.id)).map((s) => ({ value: s.id, label: adv || s.id === 'manter' || s.id === 'mensal' ? s.label : 'Seguir a tendência', note: adv ? s.about : s.short }))} value={strategy} onChange={setStrategy} />
+        <RadioList options={STRATEGIES.filter((s) => adv || s.id === strategy || ['manter', 'mensal', 'cruzamento', 'quantico'].includes(s.id)).map((s) => ({ value: s.id, label: adv || ['manter', 'mensal', 'quantico'].includes(s.id) ? s.label : 'Seguir a tendência', note: adv ? s.about : s.short }))} value={strategy} onChange={setStrategy} />
       </Card>
 
       <Card>
